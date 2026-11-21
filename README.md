@@ -1,5 +1,7 @@
 # MSCoder
 
+![AI Generated](https://img.shields.io/badge/AI-generated-orange)
+
 Edit VIN and ISN in BMW MS41/MS42/MS43 DME files. Handy for swapping a used DME into your E46, E39 or E36.
 
 ![MSCoder replacing a VIN, converting a VIN to hex, and copying an ISN with the IMMO bypass](assets/mscoder/tabs.gif)
