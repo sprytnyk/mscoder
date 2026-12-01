@@ -113,5 +113,8 @@ ABOUT = {
     "title": "MSCoder",
     "author": 'Author: <a href="https://sprytnyk.dev">https://sprytnyk.dev</a><br>GitHub: <a href="https://github.com/sprytnyk/mscoder">https://github.com/sprytnyk/mscoder</a>',
     "version": "Version: {version}",
-    "header": "About",
+    "guide": (
+        '<a href="https://github.com/sprytnyk/mscoder/blob/main/README.md">'
+        "See the user guide for in-depth details</a>"
+    ),
 }
