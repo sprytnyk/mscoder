@@ -1,5 +1,7 @@
 # MSCoder
 
+[Українська версія](README.uk.md)
+
 ![AI-assisted](https://img.shields.io/badge/AI-assisted-orange)
 
 Edit VIN and ISN in BMW MS41/MS42/MS43 DME files. Handy for swapping a used DME into your E46, E39 or E36.
