@@ -11,14 +11,17 @@ Edit VIN and ISN in BMW MS41/MS42/MS43 DME files. Handy for swapping a used DME 
 Supported languages: 🇬🇧 English, 🇺🇦 Українська\
 Supported platforms: Linux, macOS, Windows
 
-It can convert a VIN to hex bytes and back, replace the VIN in a DME file, copy the ISN from one DME file to another, and apply an IMMO bypass patch.
+It can convert a VIN to hex bytes and back, replace the VIN in a DME file, copy the
+ISN between files, apply an IMMO bypass patch, and correct checksums.
 
 ## Features
 
 - **VIN Replacer** (`Alt+1`): Replace VIN in MS41, MS42, and MS43 binary DME files
 - **VIN Converter** (`Alt+2`): Convert between VIN string and hex bytes
-- **ISN Copier** (`Alt+3`): Copy ISN (Immobilizer Sequence Number) between MS42 and MS43 firmware files, with optional IMMO bypass functionality
-- **About** (`Alt+4`): Application information and credits
+- **ISN Copier** (`Alt+3`) copies the ISN (Immobilizer Sequence Number) between files
+  of the same DME type, MS42 or MS43. It can also apply the IMMO bypass.
+- **Checksum Corrector** (`Alt+4`): Check and correct checksums in supported files
+- **About** (`Alt+5`): Application information and credits
 
 ## Installation
 
@@ -53,28 +56,68 @@ hooks once with `uvx pre-commit install`.
 - **VIN Editing**: MS41, MS42, MS43 DME binary files
 - **ISN Copying with IMMO Bypass**: MS42, MS43 DME binary files
 
-### Supported ECU Versions
+### Supported ECU versions
 
-IMMO bypass is supported for:
-- **MS42** versions 0110C6 and 0110C7
-- **MS43** version 430069
+MSCoder can apply the IMMO bypass to MS42 versions 0110C6 and 0110C7, and to MS43
+version 430069.
 
-The bypass writes the same bytes as the "Immobilizer Bypass" patches in the MS4x community patchlists, MS42 v1.7.1 and MS43 v2.9.2. For MS43 that includes the DTC fix. If a file has only part of the bypass, for example the MS43 bypass without the DTC fix, MSCoder offers to finish it. If a file has other bytes where the bypass goes, MSCoder won't offer the bypass, so it can't write over another patch.
+MSCoder uses the same bypass bytes as the MS4X community patchlists for MS42 v1.7.1
+and MS43 v2.9.2. Both include the DTC fix. MSCoder can finish a partial bypass, such
+as one that still needs the DTC fix. If it finds unexpected bytes at a patch address,
+it skips the bypass.
 
-### File Requirements
+MS43X firmware has no immobiliser, so the ISN Copier hides the bypass option.
+I tested VIN editing on MS43X001, and it works the same way as on 430069 ([MS43X custom firmware](https://www.ms4x.net/index.php?title=MS43X_Custom_Firmware)).
 
-**Only 512KB (MS42, MS43) or 256KB (MS41) firmware binary files should be used.**
+### Checksums
 
-### Flashing Requirements
+The Checksum Corrector checks a file when you select it and shows the original and
+corrected values. If any checksums differ, you can save a corrected timestamped copy.
+If they are already correct, it does not save another file.
 
-**VIN + ISN flashing:**
-- For MS42 and MS43: **Requires boot mode activation** (see [How to Connect](https://www.ms4x.net/index.php?title=How_to_connect))
-- Does **NOT** require checksum correction in MS4X Flasher
-- After flashing, VIN + ISN must be synced with EWS using INPA
+MSCoder fixes the boot, program and calibration checksums when it saves MS42 0110C6,
+MS43 430069 or MS43X001 firmware. I checked all three versions against MS4X Flasher.
+Every checksum matched.
+
+The IMMO bypass changes bytes that the checksums cover. The VIN and ISN sit outside
+those ranges. The VIN starts at `0x3C4A` on MS42 and `0x3C40` on MS43.
+
+**For MS42 0110C7, fix the checksums in MS4X Flasher after applying the bypass.**
+
+If you have 0110C7 firmware, [email me](mailto:krlsv@pm.me). I'd like to see if
+MSCoder can fix its checksums.
+
+### File requirements
+
+Use a full 512 KiB image for MS42 or MS43 and a full 256 KiB image for MS41.
+In the ISN Copier, select the DME type that matches both files. MSCoder blocks the
+copy if it recognizes a file from the other DME type.
+
+### Flashing requirements
+
+#### Updating the VIN on MS41
+
+On a flashable MS41, the factory VIN is in a protected part of the firmware.
+Desolder the flash chip and use a programmer to write the full firmware file
+with the new VIN. Then solder the chip back onto the board.
+
+I flashed the firmware to the chip myself and confirmed it worked. Changing the
+VIN on MS41 does not require correcting the checksums.
+
+Diolum's guide shows the process in photos. It's in French, and your browser
+can translate it. [MS41 flash guide](https://diolum.fr/reprogrammer-ms41-par-flash)
+
+Diolum's tool can read and flash MS41 firmware, read fault codes, and log live
+engine data[MS41 ECU Tool](https://diolum.fr/ms41-ecu-tool-diolum) (I haven't tested it myself).
+
+#### Flashing VIN and ISN changes on MS42 and MS43
+
+Use boot mode to flash VIN and ISN changes on MS42 and MS43. After flashing, use
+INPA to sync the VIN and ISN with EWS. [MS4X connection guide](https://www.ms4x.net/index.php?title=How_to_connect)
 
 ![Updated VIN](assets/examples/updated-vin.jpg)
 
-#### Example of sync for MS43:
+#### Syncing the VIN and ISN on MS43
 
 Connect OBD2 cable, turn ignition to the 2nd position, and open INPA:
 ![INPA](assets/ews/1.webp)
@@ -94,12 +137,12 @@ Press F2, then click Ok:
 Press F1, then click Ok:
 ![Sync](assets/ews/6.webp)
 
-**IMMO bypass flashing:**
-- Can be flashed **without boot mode** by [MS4X Flasher](https://www.ms4x.net/index.php?title=MS4x_Flasher)
-- Allows the car to start without matching VIN + EWS ISN
-- **⚠️ CRITICAL: Requires checksum correction in MS4X Flasher after using this feature. Car will not start without proper checksum correction!**
+#### Flashing the IMMO bypass
 
-![Checksum Correction](assets/examples/checksum-correction.png)
+The bypass changes the program and calibration. Use **Full Write** in MS4X Flasher.
+Boot mode is optional for the bypass alone. Use it if the file also has VIN or ISN
+changes. With the bypass, the car can start with a VIN or ISN that doesn't match
+the EWS. [MS4X Flasher](https://www.ms4x.net/index.php?title=MS4x_Flasher)
 
 ### Tested Configurations
 
@@ -116,7 +159,8 @@ This tool has been tested and proven to work on real hardware:
 This project wouldn't exist without:
 
 - [pyms41](https://github.com/OpenMS41/pyms41).
-- [MS4X Community Patchlist](https://www.ms4x.net/index.php?title=TunerPro_MS43_Community_Patchlist)
+- [MS4X Community Patchlist for MS42](https://www.ms4x.net/index.php?title=TunerPro_MS42_Community_Patchlist)
+- [MS4X Community Patchlist for MS43](https://www.ms4x.net/index.php?title=TunerPro_MS43_Community_Patchlist)
 
 And it was inspired by [E46 Temperature Gauge Hex Generator v1.0](https://www.e46fanatics.com/threads/diy-changing-temperature-gauge-buffer-range-with-pa-soft-1-4.1013600/)
 
