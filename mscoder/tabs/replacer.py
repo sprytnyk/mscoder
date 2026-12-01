@@ -11,9 +11,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..paths import modified_path
+from ..paths import write_modified_file
 from ..translations import get_translations
 from ..utils import vin_to_bytes
+from ..utils.checksums import ChecksumError, ChecksumStatus, correct_edited_checksums
 from ..widgets import StatusLabel, tab_layout
 
 VIN_LENGTH = 17
@@ -88,7 +89,9 @@ class VinReplacerTab(QWidget):
     def update_language(self, lang: str) -> None:
         """Update UI text for the specified language."""
         self.lang = lang
-        self.t = get_translations(lang).REPLACER
+        translations = get_translations(lang)
+        self.t = translations.REPLACER
+        self.checksum_text = translations.CHECKSUMS
         self.description.setText(self.t["title"])
         self.info.setText(self.t["description"])
         self.supported_label.setText(f"<b>{self.t['supported']}</b>")
@@ -133,19 +136,33 @@ class VinReplacerTab(QWidget):
             return
 
         try:
-            data = bytearray(Path(file_path).read_bytes())
-            occurrences = self._replace_in_data(data, original_hex, replace_hex)
-            if occurrences == 0:
-                self.status.setText(self.t["no_matches"])
-                return
-
-            new_file_path = modified_path(file_path)
-            new_file_path.write_bytes(data)
+            original = Path(file_path).read_bytes()
         except OSError as error:
             self.status.setText(f"Error: {error}")
             return
 
-        self.status.setText(self.t["success"].format(occurrences, new_file_path.name))
+        data = bytearray(original)
+        occurrences = self._replace_in_data(data, original_hex, replace_hex)
+        if occurrences == 0:
+            self.status.setText(self.t["no_matches"])
+            return
+
+        try:
+            checksum_status = correct_edited_checksums(original, data)
+        except ChecksumError as error:
+            self.status.setText(self.checksum_text["error"].format(error))
+            return
+
+        try:
+            new_file_path = write_modified_file(file_path, data)
+        except OSError as error:
+            self.status.setText(f"Error: {error}")
+            return
+
+        message = self.t["success"].format(occurrences, new_file_path.name)
+        if checksum_status is not ChecksumStatus.UNSUPPORTED:
+            message += " " + self.checksum_text[checksum_status]
+        self.status.setText(message)
 
     @staticmethod
     def _replace_in_data(data: bytearray, original: bytes, replacement: bytes) -> int:

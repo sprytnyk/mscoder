@@ -19,14 +19,26 @@ from PySide6.QtWidgets import (
 if __package__:
     from . import theme
     from .paths import ASSETS
-    from .tabs import AboutTab, IsnCopierTab, VinConverterTab, VinReplacerTab
+    from .tabs import (
+        AboutTab,
+        ChecksumTab,
+        IsnCopierTab,
+        VinConverterTab,
+        VinReplacerTab,
+    )
     from .translations import get_translations
 else:
     # Direct execution, including the PyInstaller entry point.
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from mscoder import theme
     from mscoder.paths import ASSETS
-    from mscoder.tabs import AboutTab, IsnCopierTab, VinConverterTab, VinReplacerTab
+    from mscoder.tabs import (
+        AboutTab,
+        ChecksumTab,
+        IsnCopierTab,
+        VinConverterTab,
+        VinReplacerTab,
+    )
     from mscoder.translations import get_translations
 
 APP_ICON = str(ASSETS / "icon.ico")
@@ -73,11 +85,13 @@ class MSCoder(QMainWindow):
         self.replacer_tab = VinReplacerTab(self)
         self.converter_tab = VinConverterTab(self)
         self.isn_copier_tab = IsnCopierTab(self)
+        self.checksum_tab = ChecksumTab(self)
         self.about_tab = AboutTab(self)
 
         self.tabs.addTab(self.replacer_tab, "")
         self.tabs.addTab(self.converter_tab, "")
         self.tabs.addTab(self.isn_copier_tab, "")
+        self.tabs.addTab(self.checksum_tab, "")
         self.tabs.addTab(self.about_tab, "")
 
         main_layout.addWidget(self.tabs)
@@ -102,12 +116,14 @@ class MSCoder(QMainWindow):
         self.tabs.setTabText(0, t["tab_replacer"])
         self.tabs.setTabText(1, t["tab_converter"])
         self.tabs.setTabText(2, t["tab_isn_copier"])
-        self.tabs.setTabText(3, t["tab_about"])
+        self.tabs.setTabText(3, t["tab_checksum"])
+        self.tabs.setTabText(4, t["tab_about"])
 
         # Update all tabs
         self.converter_tab.update_language(self.current_lang)
         self.replacer_tab.update_language(self.current_lang)
         self.isn_copier_tab.update_language(self.current_lang)
+        self.checksum_tab.update_language(self.current_lang)
         self.about_tab.update_language(self.current_lang)
 
 

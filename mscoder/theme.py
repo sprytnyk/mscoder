@@ -88,10 +88,10 @@ def for_scheme(scheme: Qt.ColorScheme) -> Theme:
 
 def icon_file(name: str, color: str) -> str:
     """A copy of an icon in one colour, since a stylesheet url() can't recolour it."""
-    folder = Path(tempfile.gettempdir()) / "mscoder-icons"
-    path = folder / f"{name}-{color.lstrip('#')}.svg"
+    directory = Path(tempfile.gettempdir()) / "mscoder-icons"
+    path = directory / f"{name}-{color.lstrip('#')}.svg"
     if not path.exists():
-        folder.mkdir(parents=True, exist_ok=True)
+        directory.mkdir(parents=True, exist_ok=True)
         text = (ASSETS / "icons" / f"{name}.svg").read_text(encoding="utf-8")
         path.write_text(text.replace("currentColor", color), encoding="utf-8")
     return path.as_posix()
@@ -130,7 +130,7 @@ def stylesheet(t: Theme) -> str:
     QLabel#status[kind="warning"] {{ color: {t.warning}; background: {t.warning_bg}; }}
     QLabel#version {{ color: {t.muted}; }}
 
-    QLineEdit, QComboBox {{ background: {t.field}; color: {t.text};
+    QLineEdit, QComboBox, QPlainTextEdit {{ background: {t.field}; color: {t.text};
         border: 1px solid {t.border}; border-radius: 7px; padding: 6px 10px;
         min-height: 22px; selection-background-color: {t.selection};
         selection-color: {t.text}; }}
@@ -159,6 +159,8 @@ def stylesheet(t: Theme) -> str:
     QPushButton#primary {{ background: {t.focus}; border-color: {t.focus};
         color: {t.on_focus}; font-weight: 600; }}
     QPushButton#primary:hover {{ border-color: {t.text}; }}
+    QPushButton#primary:disabled {{ background: {t.window}; border-color: {t.border};
+        color: {t.muted}; }}
 
     QCheckBox {{ color: {t.text}; spacing: 8px; padding: 4px 0; }}
     QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid {t.muted};

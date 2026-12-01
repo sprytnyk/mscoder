@@ -1,6 +1,8 @@
 """ISN Copier tab - copies ISN values between binary firmware files."""
 
+from io import SEEK_END
 from pathlib import Path
+from re import fullmatch
 
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -13,13 +15,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..paths import modified_path
+from ..paths import write_modified_file
 from ..translations import get_translations
+from ..utils.checksums import (
+    FLASH_SIZE,
+    ChecksumError,
+    ChecksumStatus,
+    correct_edited_checksums,
+)
 from ..widgets import StatusLabel, tab_layout
 
 ISN_LENGTH = 6
 VERSION_LENGTH = 6
-PADDING_BYTE = 0xFF
+PADDING_BYTE = b"\xff"
 
 DME_CONFIGS = {
     "MS42": {
@@ -27,6 +35,7 @@ DME_CONFIGS = {
         "immo_padding_size": 66,
         "min_firmware_size": 0x481A5,
         "version_check_offset": 0x48042,
+        "version_family_pattern": rb"0110[0-9A-F]{2}",
         # the MS4x community patchlist makes the same bypass for both
         "version_check_values": ("0110C6", "0110C7"),
         "immobiliser_patches": [
@@ -56,6 +65,7 @@ DME_CONFIGS = {
         "immo_padding_size": 76,
         "min_firmware_size": 0x70A6F,
         "version_check_offset": 0x70042,
+        "version_family_pattern": rb"(?:4300[0-9]{2}|43X[0-9]{3})",
         "version_check_values": ("430069",),
         "immobiliser_patches": [
             {
@@ -187,7 +197,9 @@ class IsnCopierTab(QWidget):
     def update_language(self, lang: str) -> None:
         """Update UI text for the specified language."""
         self.lang = lang
-        self.t = get_translations(lang).ISN_COPIER
+        translations = get_translations(lang)
+        self.t = translations.ISN_COPIER
+        self.checksum_text = translations.CHECKSUMS
         self.description.setText(self.t["title"])
         self.info.setText(self.t["description"])
         self.dme_type_label.setText(self.t.get("dme_type", "DME Type:"))
@@ -217,6 +229,9 @@ class IsnCopierTab(QWidget):
         if file_path:
             self.target_file_input.setText(file_path)
             warning = self._update_bypass_options(file_path)
+            source_path = self.source_file_input.text().strip()
+            if not warning and source_path and not self._read_isn_value(source_path):
+                return
             self.status.setText(warning or self.t["target_selected"])
 
     def _read_file_data(self, file_path: str) -> bytes | None:
@@ -230,7 +245,22 @@ class IsnCopierTab(QWidget):
         except OSError:
             return None
 
-    def _bypass_is_made_for(self, data: bytes) -> bool:
+    def _image_error(self, data: bytes, role: str) -> str | None:
+        """Report a wrong image size or firmware for the other DME type."""
+        if len(data) != FLASH_SIZE:
+            return self.t["error_image_size"].format(len(data))
+
+        selected = self.dme_selector.currentText()
+        for dme, config in DME_CONFIGS.items():
+            if dme == selected:
+                continue
+            offset = config["version_check_offset"]
+            version = data[offset : offset + VERSION_LENGTH]
+            if fullmatch(config["version_family_pattern"], version):
+                return self.t[f"error_{role}_dme"].format(dme, selected)
+        return None
+
+    def _bypass_is_made_for(self, data: bytes | bytearray) -> bool:
         """Whether the file is big enough and has a software version the bypass is made for."""
         config = self._get_dme_config()
         offset = config["version_check_offset"]
@@ -240,7 +270,7 @@ class IsnCopierTab(QWidget):
             in config["version_check_values"]
         )
 
-    def _patch_state(self, data: bytes) -> tuple[str, list[int]]:
+    def _patch_state(self, data: bytes | bytearray) -> tuple[str, list[int]]:
         """How much of the bypass the file holds.
 
         Returns "original" or "patched" when every patch area agrees, "partial" when
@@ -266,10 +296,9 @@ class IsnCopierTab(QWidget):
         self.immobiliser_bypass_checkbox.setText(self.t[key])
 
     def _update_bypass_options(self, file_path: str) -> str | None:
-        """Offer the bypass, the rest of a half-done one, or its revert, whichever fits.
+        """Offer to apply, finish or revert the bypass based on the target file.
 
-        Returns:
-            A warning to show when a patch area holds bytes MSCoder doesn't expect
+        Return a message if the target has the wrong size, DME type or patch bytes.
         """
         # A tick for one file must not apply to another.
         for checkbox in (
@@ -279,7 +308,12 @@ class IsnCopierTab(QWidget):
             checkbox.setChecked(False)
             checkbox.hide()
         data = self._read_file_data(file_path)
-        if data is None or not self._bypass_is_made_for(data):
+        if data is None:
+            return None
+        error = self._image_error(data, "target")
+        if error:
+            return error
+        if not self._bypass_is_made_for(data):
             return None
 
         state, unknown = self._patch_state(data)
@@ -294,33 +328,38 @@ class IsnCopierTab(QWidget):
             self.immobiliser_bypass_checkbox.show()
         return None
 
-    def _read_isn_value(self, file_path: str) -> None:
-        """Read ISN value from source file and display it."""
+    def _read_isn_value(self, file_path: str) -> bool:
+        """Display the source ISN and return True if the read succeeds."""
         try:
             isn_bytes = self._read_isn_from_source(file_path)
         except OSError as error:
             self.status.setText(f"Error reading file: {error}")
-            self.isn_value_display.setText("")
-            return
+            isn_bytes = None
 
         if isn_bytes is None:
             self.isn_value_display.setText("")
-            self.status.setText(self._too_small("error_file_too_small", ISN_LENGTH))
-        else:
-            self.isn_value_display.setText(isn_bytes.hex().upper())
-            self.status.setText(self.t["source_selected"])
+            return False
+
+        self.isn_value_display.setText(isn_bytes.hex().upper())
+        self.status.setText(self.t["source_selected"])
+        return True
 
     def _read_isn_from_source(self, file_path: str) -> bytes | None:
-        """Read ISN bytes from file at configured address.
+        """Validate the source image before reading its ISN."""
+        with open(file_path, "rb") as source:
+            size = source.seek(0, SEEK_END)
+            if size != FLASH_SIZE:
+                self.status.setText(self.t["error_image_size"].format(size))
+                return None
+            source.seek(0)
+            data = source.read(FLASH_SIZE + 1)
 
-        Returns:
-            ISN bytes if successful, None if file is too small
-        """
-        config = self._get_dme_config()
-        with open(file_path, "rb") as f:
-            f.seek(config["isn_address"])
-            isn_bytes = f.read(ISN_LENGTH)
-            return isn_bytes if len(isn_bytes) == ISN_LENGTH else None
+        error = self._image_error(data, "source")
+        if error:
+            self.status.setText(error)
+            return None
+        start = self._get_dme_config()["isn_address"]
+        return data[start : start + ISN_LENGTH]
 
     def _process_files(self) -> None:
         """Copy ISN value from source to target file."""
@@ -332,61 +371,69 @@ class IsnCopierTab(QWidget):
 
         try:
             isn_bytes = self._read_isn_from_source(source_path)
-            if isn_bytes is None:
-                self.status.setText(self._too_small("error_file_too_small", ISN_LENGTH))
-                return
+        except OSError as error:
+            self.status.setText(f"File error: {error}")
+            return
+        if isn_bytes is None:
+            return
+        original = self._load_target(target_path)
+        if original is None:
+            return
 
-            target_data = self._load_and_prepare_target(target_path, isn_bytes)
-            if target_data is None:
-                return
+        target_data = bytearray(original)
+        config = self._get_dme_config()
+        start, size = config["isn_address"], config["immo_padding_size"]
+        target_data[start : start + size] = isn_bytes.ljust(size, PADDING_BYTE)
 
-            if not self._apply_immobiliser_patches(target_data):
-                return
-            self._save_modified_file(target_path, target_data, isn_bytes)
+        apply_bypass = self.immobiliser_bypass_checkbox.isChecked()
+        change_bypass = apply_bypass or self.immobiliser_revert_checkbox.isChecked()
+        if change_bypass and not self._apply_immobiliser_patches(
+            target_data, revert=not apply_bypass
+        ):
+            return
 
+        try:
+            checksum_status = correct_edited_checksums(original, target_data)
+        except ChecksumError as error:
+            self.status.setText(self.checksum_text["error"].format(error))
+            return
+
+        if checksum_status is ChecksumStatus.UNSUPPORTED:
+            # Only bypass edits need manual checksum correction.
+            note = self.checksum_text["manual"] if change_bypass else ""
+        else:
+            note = self.checksum_text[checksum_status]
+
+        try:
+            self._save_modified_file(target_path, target_data, isn_bytes, note)
         except OSError as error:
             self.status.setText(f"File error: {error}")
 
-    def _load_and_prepare_target(
-        self, file_path: str, isn_bytes: bytes
-    ) -> bytearray | None:
-        """Load target file and write ISN value.
-
-        Returns:
-            Modified data as bytearray, or None on error
-        """
-        config = self._get_dme_config()
+    def _load_target(self, file_path: str) -> bytes | None:
+        """Read the target and check it again before editing."""
         data = self._read_file_data(file_path)
 
         if data is None:
             self.status.setText("Error reading target file")
             return None
 
-        target_data = bytearray(data)
-        isn_address = config["isn_address"]
-        padding_size = config["immo_padding_size"]
-
-        if len(target_data) < isn_address + padding_size:
-            # the area holds the ISN, then FF to its end
-            filler = padding_size - ISN_LENGTH
-            self.status.setText(self._too_small("error_target_too_small", filler))
+        error = self._image_error(data, "target")
+        if error:
+            self.status.setText(error)
             return None
 
-        target_data[isn_address : isn_address + padding_size] = (
-            bytes([PADDING_BYTE]) * padding_size
-        )
-        target_data[isn_address : isn_address + ISN_LENGTH] = isn_bytes
+        return data
 
-        return target_data
-
-    def _bypass_fits(self, data: bytes, revert: bool) -> bool:
+    def _bypass_fits(self, data: bytes | bytearray, revert: bool) -> bool:
         """Whether the data can take the bypass, the rest of a half-done one, or its revert."""
         if not self._bypass_is_made_for(data):
             return False
         state, _ = self._patch_state(data)
         return state == "patched" if revert else state in ("original", "partial")
 
-    def _apply_immobiliser_patches(self, target_data: bytearray) -> bool:
+    def _apply_immobiliser_patches(
+        self, target_data: bytearray, *, revert: bool
+    ) -> bool:
         """Apply or revert immobiliser bypass patches.
 
         This checks the file again, since it may have changed after the user chose it.
@@ -394,13 +441,6 @@ class IsnCopierTab(QWidget):
         Returns:
             False, with nothing changed, if the file can't take the patches
         """
-        if not (
-            self.immobiliser_bypass_checkbox.isChecked()
-            or self.immobiliser_revert_checkbox.isChecked()
-        ):
-            return True
-
-        revert = not self.immobiliser_bypass_checkbox.isChecked()
         if not self._bypass_fits(target_data, revert=revert):
             self.status.setText(self.t["error_bypass_unsupported"])
             return False
@@ -413,23 +453,20 @@ class IsnCopierTab(QWidget):
         return True
 
     def _save_modified_file(
-        self, original_path: str, target_data: bytearray, isn_bytes: bytes
+        self,
+        original_path: str,
+        target_data: bytearray,
+        isn_bytes: bytes,
+        note: str,
     ) -> None:
         """Save modified target file and update status."""
-        new_file_path = modified_path(original_path)
-        new_file_path.write_bytes(target_data)
+        new_file_path = write_modified_file(original_path, target_data)
 
-        self.status.setText(
-            self.t["success"].format(isn_bytes.hex().upper(), new_file_path.name)
-        )
+        message = self.t["success"].format(isn_bytes.hex().upper(), new_file_path.name)
+        self.status.setText(f"{message} {note}" if note else message)
 
         self.immobiliser_bypass_checkbox.setChecked(False)
         self.immobiliser_revert_checkbox.setChecked(False)
-
-    def _too_small(self, key: str, length: int) -> str:
-        """Say which address and how many bytes after it this DME type needs."""
-        address = self._get_dme_config()["isn_address"]
-        return self.t[key].format(address=f"0x{address:04X}", length=length)
 
     def _get_dme_config(self) -> dict:
         """Get the configuration for the currently selected DME type."""

@@ -1,48 +1,28 @@
-from pathlib import Path
-
 import pytest
 
 from mscoder.tabs.copier import DME_CONFIGS, IsnCopierTab
 from mscoder.translations import en
-from tests.helpers import ISN, changed_offsets, firmware, new_files, with_isn
+from mscoder.utils.checksums import wrong_checksums
+from tests.helpers import (
+    FIRMWARE_SIZE,
+    ISN,
+    VERSIONS,
+    changed_offsets,
+    copy,
+    firmware,
+    pick,
+    save,
+    stored_sum_offsets,
+    with_isn,
+)
 
 DMES = ["MS42", "MS43"]
 T = en.ISN_COPIER
 
 
 @pytest.fixture
-def tab(app):
-    tab = IsnCopierTab()
-    tab.show()  # the copier looks at which boxes are visible
-    yield tab
-    tab.close()
-
-
-def save(folder: Path, name: str, data: bytes) -> Path:
-    path = folder / name
-    path.write_bytes(data)
-    return path
-
-
-def pick(
-    tab: IsnCopierTab,
-    choose_file,
-    *,
-    source: Path | None = None,
-    target: Path | None = None,
-):
-    if source:
-        choose_file(source)
-        tab._select_source_file()
-    if target:
-        choose_file(target)
-        tab._select_target_file()
-
-
-def copy(tab: IsnCopierTab, folder: Path) -> list[Path]:
-    before = set(folder.iterdir())
-    tab._process_files()
-    return new_files(folder, before)
+def tab(make_widget) -> IsnCopierTab:
+    return make_widget(IsnCopierTab)
 
 
 @pytest.mark.parametrize("dme", DMES)
@@ -65,7 +45,8 @@ def test_copies_the_isn_and_changes_nothing_else(tab, choose_file, tmp_path, dme
     assert out.read_bytes() == with_isn(dme, firmware(dme), ISN)
     assert source.read_bytes() == firmware(dme, isn=ISN)
     assert target.read_bytes() == firmware(dme)
-    assert tab.status.text() == T["success"].format("A1B2C3D4E5F6", out.name)
+    success = T["success"].format("A1B2C3D4E5F6", out.name)
+    assert tab.status.text() == f"{success} {en.CHECKSUMS['corrected']}"
 
 
 @pytest.mark.parametrize("dme", DMES)
@@ -85,8 +66,8 @@ def test_leaves_an_existing_bypass_alone(tab, choose_file, tmp_path, dme):
 def test_offers_the_bypass_for_a_supported_file(tab, choose_file, tmp_path, dme):
     tab.dme_selector.setCurrentText(dme)
     pick(tab, choose_file, target=save(tmp_path, "target.bin", firmware(dme)))
-    assert tab.immobiliser_bypass_checkbox.isVisible()
-    assert not tab.immobiliser_revert_checkbox.isVisible()
+    assert tab.immobiliser_bypass_checkbox.isVisibleTo(tab)
+    assert not tab.immobiliser_revert_checkbox.isVisibleTo(tab)
 
 
 @pytest.mark.parametrize("dme", DMES)
@@ -97,8 +78,8 @@ def test_offers_to_revert_a_patched_file(tab, choose_file, tmp_path, dme):
         choose_file,
         target=save(tmp_path, "target.bin", firmware(dme, patched=True)),
     )
-    assert not tab.immobiliser_bypass_checkbox.isVisible()
-    assert tab.immobiliser_revert_checkbox.isVisible()
+    assert not tab.immobiliser_bypass_checkbox.isVisibleTo(tab)
+    assert tab.immobiliser_revert_checkbox.isVisibleTo(tab)
 
 
 @pytest.mark.parametrize("dme", DMES)
@@ -112,8 +93,8 @@ def test_offers_no_bypass_for_an_unsupported_file(
     else:
         data = firmware(dme, size=DME_CONFIGS[dme]["min_firmware_size"] - 1)
     pick(tab, choose_file, target=save(tmp_path, "target.bin", data))
-    assert not tab.immobiliser_bypass_checkbox.isVisible()
-    assert not tab.immobiliser_revert_checkbox.isVisible()
+    assert not tab.immobiliser_bypass_checkbox.isVisibleTo(tab)
+    assert not tab.immobiliser_revert_checkbox.isVisibleTo(tab)
 
 
 @pytest.mark.parametrize("dme", DMES)
@@ -155,34 +136,54 @@ def test_needs_both_files(tab, choose_file, tmp_path):
     assert tab.status.text() == T["error_required"]
 
 
-@pytest.mark.parametrize("dme", DMES)
-def test_refuses_a_source_too_small_for_the_isn(tab, choose_file, tmp_path, dme):
-    tab.dme_selector.setCurrentText(dme)
-    address = DME_CONFIGS[dme]["isn_address"]
-    pick(tab, choose_file, source=save(tmp_path, "source.bin", bytes(address + 5)))
-    assert tab.isn_value_display.text() == ""
-    # the error names this DME's ISN address, not always the MS43 one
-    assert f"0x{address:04X} + 6 bytes" in tab.status.text()
-
-
-@pytest.mark.parametrize("dme", DMES)
-def test_writes_nothing_to_a_target_too_small_for_the_isn(
-    tab, choose_file, tmp_path, dme
-):
-    tab.dme_selector.setCurrentText(dme)
-    config = DME_CONFIGS[dme]
-    size = config["isn_address"] + config["immo_padding_size"] - 1
+@pytest.mark.parametrize("slot", ["source", "target"])
+@pytest.mark.parametrize("size", [0x10000, FIRMWARE_SIZE + 1])
+def test_rejects_files_that_are_not_full_images(tab, choose_file, tmp_path, slot, size):
+    tab.dme_selector.setCurrentText("MS43")
+    full_image = firmware("MS43", isn=ISN)
     pick(
         tab,
         choose_file,
-        source=save(tmp_path, "source.bin", firmware(dme, isn=ISN)),
-        target=save(tmp_path, "target.bin", firmware(dme, size=size)),
+        source=save(tmp_path, "source.bin", full_image),
+        target=save(tmp_path, "target.bin", full_image),
     )
+    wrong_size = full_image[-size:] if size < FIRMWARE_SIZE else full_image + b"\0"
+    bad_file = save(tmp_path, "wrong-size.bin", wrong_size)
+    pick(tab, choose_file, **{slot: bad_file})
+    error = T["error_image_size"].format(size)
+
+    assert tab.status.text() == error
+    if slot == "source":
+        assert tab.isn_value_display.text() == ""
     assert copy(tab, tmp_path) == []
-    # the copier writes the 6 ISN bytes, then FF up to the end of the area
-    address, padding = config["isn_address"], config["immo_padding_size"]
-    assert f"ISN at 0x{address:04X} (6 bytes)" in tab.status.text()
-    assert f"{padding - 6} bytes of FF" in tab.status.text()
+    assert tab.status.text() == error
+
+
+def test_selecting_a_valid_target_keeps_the_source_error(tab, choose_file, tmp_path):
+    tab.dme_selector.setCurrentText("MS43")
+    source = save(tmp_path, "source.bin", firmware("MS42"))
+    target = save(tmp_path, "target.bin", firmware("MS43"))
+    pick(tab, choose_file, source=source)
+    error = T["error_source_dme"].format("MS42", "MS43")
+    assert tab.status.text() == error
+
+    pick(tab, choose_file, target=target)
+
+    assert tab.status.text() == error
+    assert tab.isn_value_display.text() == ""
+
+
+def test_refuses_source_truncated_after_selection(tab, choose_file, tmp_path):
+    tab.dme_selector.setCurrentText("MS43")
+    full_image = firmware("MS43", isn=ISN)
+    source = save(tmp_path, "source.bin", full_image)
+    pick(
+        tab, choose_file, source=source, target=save(tmp_path, "target.bin", full_image)
+    )
+    source.write_bytes(full_image[-0x10000:])
+
+    assert copy(tab, tmp_path) == []
+    assert tab.status.text() == T["error_image_size"].format(0x10000)
 
 
 # A typo here would write the wrong bytes into a DME, and the tests above build their
@@ -258,7 +259,7 @@ def test_a_hidden_bypass_box_is_not_applied(tab, choose_file, tmp_path, dme):
     tab.immobiliser_bypass_checkbox.setChecked(True)
     other = firmware(dme, version="999999")
     pick(tab, choose_file, target=save(tmp_path, "other.bin", other))
-    assert not tab.immobiliser_bypass_checkbox.isVisible()
+    assert not tab.immobiliser_bypass_checkbox.isVisibleTo(tab)
 
     [out] = copy(tab, tmp_path)
     assert sorted(changed_offsets(with_isn(dme, other, ISN), out.read_bytes())) == []
@@ -278,20 +279,59 @@ def test_switching_the_dme_type_checks_the_files_again(tab, choose_file, tmp_pat
     tab.immobiliser_bypass_checkbox.setChecked(True)
     tab.dme_selector.setCurrentText("MS42")
 
-    # an MS43 file doesn't have the MS42 version, so there is no MS42 bypass for it
-    assert not tab.immobiliser_bypass_checkbox.isVisible()
+    assert not tab.immobiliser_bypass_checkbox.isVisibleTo(tab)
     assert not tab.immobiliser_bypass_checkbox.isChecked()
-    # the ISN shown is the one the copy will use, read at the MS42 address
-    ms42_isn = source_data[0x3EDE : 0x3EDE + 6]
-    assert tab.isn_value_display.text() == ms42_isn.hex().upper()
+    assert tab.isn_value_display.text() == ""
+    assert tab.status.text() == T["error_target_dme"].format("MS43", "MS42")
+    assert copy(tab, tmp_path) == []
+    assert tab.status.text() == T["error_source_dme"].format("MS43", "MS42")
 
+    tab.dme_selector.setCurrentText("MS43")
+    assert tab.isn_value_display.text() == ISN.hex().upper()
     [out] = copy(tab, tmp_path)
-    assert (
-        sorted(
-            changed_offsets(with_isn("MS42", target_data, ms42_isn), out.read_bytes())
-        )
-        == []
+    assert out.read_bytes() == with_isn("MS43", target_data, ISN)
+
+
+@pytest.mark.parametrize(
+    ("slot", "selected", "detected", "version"),
+    [
+        ("source", "MS42", "MS43", "430056"),
+        ("target", "MS42", "MS43", "43X001"),
+        ("source", "MS43", "MS42", "0110C7"),
+        ("target", "MS43", "MS42", "0110C6"),
+    ],
+)
+def test_rejects_an_image_from_the_other_dme(
+    tab, choose_file, tmp_path, slot, selected, detected, version
+):
+    tab.dme_selector.setCurrentText(selected)
+    pick(
+        tab,
+        choose_file,
+        source=save(tmp_path, "source.bin", firmware(selected, isn=ISN)),
+        target=save(tmp_path, "target.bin", firmware(selected)),
     )
+    wrong_file = save(tmp_path, "other.bin", firmware(detected, version=version))
+    pick(tab, choose_file, **{slot: wrong_file})
+
+    error = T[f"error_{slot}_dme"].format(detected, selected)
+    assert tab.status.text() == error
+    assert copy(tab, tmp_path) == []
+    assert tab.status.text() == error
+
+
+@pytest.mark.parametrize("slot", ["source", "target"])
+def test_rechecks_dme_type_after_a_file_is_replaced(tab, choose_file, tmp_path, slot):
+    tab.dme_selector.setCurrentText("MS43")
+    files = {
+        "source": save(tmp_path, "source.bin", firmware("MS43", isn=ISN)),
+        "target": save(tmp_path, "target.bin", firmware("MS43")),
+    }
+    pick(tab, choose_file, **files)
+    files[slot].write_bytes(firmware("MS42"))
+
+    assert copy(tab, tmp_path) == []
+    assert tab.status.text() == T[f"error_{slot}_dme"].format("MS42", "MS43")
 
 
 @pytest.mark.parametrize("dme", DMES)
@@ -308,14 +348,14 @@ def test_bypass_is_checked_again_when_copying(tab, choose_file, tmp_path, dme, p
     )
     tab.immobiliser_bypass_checkbox.setChecked(True)
     if problem == "too small":
-        target.write_bytes(
-            firmware(dme, size=DME_CONFIGS[dme]["min_firmware_size"] - 1)
-        )
+        target.write_bytes(firmware(dme, size=0x10000))
+        error = T["error_image_size"].format(0x10000)
     else:
         target.write_bytes(firmware(dme, version="999999"))
+        error = T["error_bypass_unsupported"]
 
     assert copy(tab, tmp_path) == []
-    assert tab.status.text() == T["error_bypass_unsupported"]
+    assert tab.status.text() == error
 
 
 def partly_patched(dme: str, done: set[int], **kwargs) -> bytes:
@@ -360,9 +400,9 @@ def test_finishes_a_half_done_bypass(tab, choose_file, tmp_path, dme, missing):
         source=save(tmp_path, "source.bin", firmware(dme, isn=ISN)),
         target=save(tmp_path, "target.bin", partly_patched(dme, done)),
     )
-    assert tab.immobiliser_bypass_checkbox.isVisible()
+    assert tab.immobiliser_bypass_checkbox.isVisibleTo(tab)
     assert tab.immobiliser_bypass_checkbox.text() == T["immobiliser_finish"]
-    assert not tab.immobiliser_revert_checkbox.isVisible()
+    assert not tab.immobiliser_revert_checkbox.isVisibleTo(tab)
 
     tab.immobiliser_bypass_checkbox.setChecked(True)
     [out] = copy(tab, tmp_path)
@@ -393,15 +433,18 @@ def test_offers_nothing_over_unexpected_bytes(
         source=save(tmp_path, "source.bin", firmware(dme, isn=ISN)),
         target=save(tmp_path, "target.bin", target_data),
     )
-    assert not tab.immobiliser_bypass_checkbox.isVisible()
-    assert not tab.immobiliser_revert_checkbox.isVisible()
+    assert not tab.immobiliser_bypass_checkbox.isVisibleTo(tab)
+    assert not tab.immobiliser_revert_checkbox.isVisibleTo(tab)
     address = DME_CONFIGS[dme]["immobiliser_patches"][index]["address"]
     assert tab.status.text().startswith("Warning:")
     assert f"0x{address:05X}" in tab.status.text()
 
-    # the ISN still copies, and nothing else changes
+    # Copy the ISN and update the checksums for the bytes already in the file.
     [out] = copy(tab, tmp_path)
-    assert out.read_bytes() == with_isn(dme, target_data, ISN)
+    data = out.read_bytes()
+    expected = with_isn(dme, target_data, ISN)
+    assert changed_offsets(expected, data) <= stored_sum_offsets(dme)
+    assert wrong_checksums(data, VERSIONS[dme]) == []
 
 
 @pytest.mark.parametrize("dme", DMES)
@@ -454,7 +497,7 @@ def test_ms42_bypass_takes_both_versions_from_the_patchlist(
         source=save(tmp_path, "source.bin", firmware("MS42", isn=ISN)),
         target=save(tmp_path, "target.bin", target_data),
     )
-    assert tab.immobiliser_bypass_checkbox.isVisible()
+    assert tab.immobiliser_bypass_checkbox.isVisibleTo(tab)
     tab.immobiliser_bypass_checkbox.setChecked(True)
 
     [out] = copy(tab, tmp_path)

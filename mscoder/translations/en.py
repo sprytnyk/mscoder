@@ -7,6 +7,7 @@ COMMON = {
     "tab_converter": "Converter",
     "tab_replacer": "File Replacer",
     "tab_isn_copier": "ISN Copier",
+    "tab_checksum": "Checksum Corrector",
     "tab_about": "About",
 }
 
@@ -50,7 +51,7 @@ REPLACER = {
 # ISN Copier tab
 ISN_COPIER = {
     "title": "ISN Copier",
-    "description": "Copy ISN value from one firmware file to another (512kb files for MS42/MS43). The ISN is 6 bytes located at different addresses depending on DME type.",
+    "description": "Copy the ISN between full 512 KiB MS42 or MS43 firmware images.",
     "source_file": "Source file (read ISN from):",
     "target_file": "Target file (write ISN to):",
     "value_label": "ISN value from source:",
@@ -62,14 +63,49 @@ ISN_COPIER = {
     "source_selected": "Source file selected and ISN value read",
     "target_selected": "Target file selected",
     "error_required": "Error: Both source and target files are required",
-    "error_file_too_small": "Error: Source file is too small (address {address} + {length} bytes required)",
-    "error_target_too_small": "Error: Target file is too small. It needs the ISN at {address} (6 bytes) and {length} bytes of FF after it.",
+    "error_image_size": "This file is {0} bytes. Choose a full 512 KiB image for MS42 or MS43.",
+    "error_source_dme": "The source file is for {0}. You selected {1}.",
+    "error_target_dme": "The target file is for {0}. You selected {1}.",
     "success": "Success: ISN value {0} copied to target file. Saved to: {1}",
     "immobiliser_bypass": "Immobiliser bypass",
     "immobiliser_revert": "Revert immobiliser bypass",
     "immobiliser_finish": "Finish the half-done immobiliser bypass",
     "warning_unknown_patch_bytes": "Warning: This file has unexpected bytes at {addresses}, where the immobiliser bypass goes. Another patch may use that space, so MSCoder won't offer the bypass for this file. You can still copy the ISN.",
     "error_bypass_unsupported": "Error: This target file doesn't fit the immobiliser change. Its size, software version or patch state is wrong. MSCoder saved nothing. Choose the file again to check it.",
+}
+
+CHECKSUM_TAB = {
+    "title": "Checksum Corrector",
+    "description": "Check and correct checksums in full 512 KiB MS42 0110C6, MS43 430069 and MS43X001 files.",
+    "file": "Firmware file:",
+    "select": "Select File",
+    "select_title": "Select Firmware File",
+    "all_files": "All Files (*.*)",
+    "correct": "Correct Checksums",
+    "report": "Checksums for {0}",
+    "original": "Original",
+    "calculated": "Corrected",
+    "boot": "Bootloader CRC16 Checksum",
+    "program_low": "Program Monitor Checksum Part 1",
+    "program_high": "Program Monitor Checksum Part 2",
+    "program_crc": "Program CRC16 Checksum",
+    "calibration_low": "Calibration Monitor Checksum Part 1",
+    "calibration_high": "Calibration Monitor Checksum Part 2",
+    "calibration_crc": "Calibration CRC16 Checksum",
+    "unsupported": "Error: This firmware version is not supported. Nothing was saved.",
+    "error": "Error: {0}. Nothing was saved.",
+    "changes": "Some checksums need correction. Review the values before saving.",
+    "valid": "OK: All checksums are correct. Nothing needs saving.",
+    "changed": "Error: The file changed since it was checked. Select it again.",
+    "saved": "Success: Corrected file saved to: {0}",
+}
+
+# Checksum messages, shared by the tabs that save DME files
+CHECKSUMS = {
+    "corrected": "Boot, program and calibration checksums are valid.",
+    "input_program_mismatch": "The program checksum in the input file was wrong. MSCoder recalculated it from the program in the saved file.",
+    "manual": "MSCoder can't correct the checksums for this version. Fix them in MS4X Flasher before flashing, or the engine won't start.",
+    "error": "Error: MSCoder couldn't correct the checksums ({0}) and saved nothing. Check that the file is a full 512 KiB image.",
 }
 
 # About tab
