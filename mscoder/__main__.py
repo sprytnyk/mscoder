@@ -7,10 +7,10 @@ from pathlib import Path
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QPushButton,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -68,15 +68,24 @@ class MSCoder(QMainWindow):
         main_layout.setContentsMargins(14, 12, 14, 14)
         main_layout.setSpacing(10)
 
-        # Language selector at the top
+        # Language buttons at the top
         lang_layout = QHBoxLayout()
-        self.lang_label = QLabel(objectName="languageLabel")
-        self.lang_combo = QComboBox()
-        self.lang_combo.addItem("🇬🇧  English", "en")
-        self.lang_combo.addItem("🇺🇦  Українська", "uk")
-        self.lang_combo.currentIndexChanged.connect(self._change_language)
-        lang_layout.addWidget(self.lang_label)
-        lang_layout.addWidget(self.lang_combo)
+        self.language_buttons = {}
+        for language, flag, name in (
+            ("en", "🇬🇧", "English"),
+            ("uk", "🇺🇦", "Українська"),
+        ):
+            button = QPushButton(flag, objectName="languageButton")
+            button.setCheckable(True)
+            button.setAccessibleName(name)
+            button.setToolTip(name)
+            button.clicked.connect(
+                lambda checked=False, lang=language: self._change_language(lang)
+            )
+            self.language_buttons[language] = button
+            if language == "uk":
+                lang_layout.addWidget(QLabel("|", objectName="languageLabel"))
+            lang_layout.addWidget(button)
         lang_layout.addStretch()
         main_layout.addLayout(lang_layout)
 
@@ -103,16 +112,17 @@ class MSCoder(QMainWindow):
                 partial(self.tabs.setCurrentIndex, index)
             )
 
-    def _change_language(self, index: int) -> None:
-        """Handle language change from combo box."""
-        self.current_lang = self.lang_combo.itemData(index)
+    def _change_language(self, language: str) -> None:
+        """Switch the application language."""
+        self.current_lang = language
         self._update_ui_language()
 
     def _update_ui_language(self) -> None:
         """Update all UI elements for current language."""
         t = get_translations(self.current_lang).COMMON
         self.setWindowTitle(t["window_title"])
-        self.lang_label.setText(t["language"])
+        for language, button in self.language_buttons.items():
+            button.setChecked(language == self.current_lang)
         self.tabs.setTabText(0, t["tab_replacer"])
         self.tabs.setTabText(1, t["tab_converter"])
         self.tabs.setTabText(2, t["tab_isn_copier"])

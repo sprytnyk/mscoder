@@ -156,6 +156,9 @@ def stylesheet(t: Theme) -> str:
     QPushButton:hover {{ border-color: {t.muted}; }}
     QPushButton:pressed {{ background: {t.selection}; }}
     QPushButton:focus {{ border-color: {t.focus}; }}
+    QPushButton#languageButton {{ background: transparent; border: 1px solid transparent;
+        padding: 4px 6px; min-height: 0; font-size: 18pt; }}
+    QPushButton#languageButton:checked {{ background: {t.surface}; border-color: {t.border}; }}
     QPushButton#primary {{ background: {t.focus}; border-color: {t.focus};
         color: {t.on_focus}; font-weight: 600; }}
     QPushButton#primary:hover {{ border-color: {t.text}; }}

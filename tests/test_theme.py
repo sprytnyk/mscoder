@@ -23,26 +23,25 @@ from mscoder.widgets import StatusLabel
         ("Target file selected", "info"),
     ],
 )
-def test_the_status_line_is_coloured_by_what_it_says(app, text, kind):
-    label = StatusLabel()
+def test_the_status_line_is_coloured_by_what_it_says(make_widget, text, kind):
+    label = make_widget(StatusLabel)
     label.setText(text)
     assert label.text() == text
     assert label.property("kind") == kind
 
 
-def test_an_empty_status_line_is_hidden(app):
-    label = StatusLabel()
+def test_an_empty_status_line_is_hidden(make_widget):
+    label = make_widget(StatusLabel)
     label.setText("OK")
     assert not label.isHidden()
     label.setText("")
     assert label.isHidden()
 
 
-def test_every_tab_uses_the_status_line(app):
-    window = MSCoder()
+def test_every_tab_uses_the_status_line(make_widget):
+    window = make_widget(MSCoder)
     for tab in (window.replacer_tab, window.converter_tab, window.isn_copier_tab):
         assert isinstance(tab.status, StatusLabel)
-    window.close()
 
 
 @pytest.mark.parametrize(
@@ -67,22 +66,24 @@ def test_the_stylesheet_points_at_icons_that_exist(app, t):
         assert t.muted in Path(url).read_text() or t.on_focus in Path(url).read_text()
 
 
-def test_dropdown_rows_get_padding_and_rounded_corners(app):
+def test_dropdown_rows_get_padding_and_rounded_corners(app, make_widget):
     # Qt's default dropdown rows ignore the stylesheet's ::item padding
     theme.install(app)
-    window = MSCoder()
+    window = make_widget(MSCoder)
     window.show()
-    for combo in (window.lang_combo, window.isn_copier_tab.dme_selector):
-        assert type(combo.itemDelegate()) is QStyledItemDelegate
-    window.close()
+    assert (
+        type(window.isn_copier_tab.dme_selector.itemDelegate()) is QStyledItemDelegate
+    )
     for t in (theme.DARK, theme.LIGHT):
         assert "QComboBox QAbstractItemView::item {" in theme.stylesheet(t)
 
 
-def test_the_language_rows_name_each_language(app):
-    window = MSCoder()
-    rows = [window.lang_combo.itemText(i) for i in range(window.lang_combo.count())]
-    assert rows == ["🇬🇧  English", "🇺🇦  Українська"]
-    window.lang_combo.setCurrentIndex(1)
+def test_language_buttons_switch_the_application_language(make_widget):
+    window = make_widget(MSCoder)
+    assert window.language_buttons["en"].isChecked()
+    window.language_buttons["uk"].click()
     assert window.current_lang == "uk"
-    window.close()
+    assert window.language_buttons["uk"].isChecked()
+    assert not window.language_buttons["en"].isChecked()
+    window.language_buttons["en"].click()
+    assert window.current_lang == "en"
