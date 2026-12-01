@@ -9,13 +9,13 @@ HEX = "202CA35D1031050900410820C3"
 
 
 @pytest.fixture
-def tab(app) -> VinConverterTab:
-    return VinConverterTab()
+def tab(make_widget) -> VinConverterTab:
+    return make_widget(VinConverterTab)
 
 
 def test_vin_to_hex(tab):
     tab.vin_input.setText(VIN)
-    tab._to_hex()
+    tab.btn_to_hex.click()
     assert tab.hex_input.text() == HEX
     assert tab.status.text() == en.CONVERTER["ok"]
 
@@ -26,14 +26,14 @@ def test_vin_to_hex(tab):
 )
 def test_hex_to_vin(tab, text: str):
     tab.hex_input.setText(text)
-    tab._to_str()
+    tab.btn_to_str.click()
     assert tab.vin_input.text() == VIN
     assert tab.status.text() == en.CONVERTER["ok"]
 
 
 def test_refuses_a_short_vin(tab):
     tab.vin_input.setText(VIN[:-1])
-    tab._to_hex()
+    tab.btn_to_hex.click()
     assert tab.hex_input.text() == ""
     assert tab.status.text() == en.CONVERTER["error_vin_length"]
 
@@ -44,7 +44,7 @@ def test_refuses_a_short_vin(tab):
 )
 def test_refuses_bad_hex(tab, text: str, error: str):
     tab.hex_input.setText(text)
-    tab._to_str()
+    tab.btn_to_str.click()
     assert tab.vin_input.text() == ""
     assert tab.status.text() == en.CONVERTER[error]
 
@@ -56,6 +56,6 @@ def test_the_hex_placeholder_is_the_vin_placeholder_encoded(tab):
 
 def test_says_when_hex_is_not_an_encoded_vin(tab):
     tab.hex_input.setText("FF" * 13)
-    tab._to_str()
+    tab.btn_to_str.click()
     assert tab.vin_input.text() == ""
     assert tab.status.text() == en.CONVERTER["error_hex_not_vin"]

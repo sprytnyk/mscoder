@@ -13,8 +13,8 @@ FIRST, SECOND = 0x1000, 0x3F000  # where the made-up file holds the VIN
 
 
 @pytest.fixture
-def tab(app) -> VinReplacerTab:
-    return VinReplacerTab()
+def tab(make_widget) -> VinReplacerTab:
+    return make_widget(VinReplacerTab)
 
 
 @pytest.fixture
@@ -29,10 +29,10 @@ def dump(tmp_path: Path) -> Path:
 
 def run(tab: VinReplacerTab, choose_file, path: Path, old: str, new: str) -> None:
     choose_file(path)
-    tab._select_file()
+    tab.btn_select_file.click()
     tab.original_vin_input.setText(old)
     tab.replace_vin_input.setText(new)
-    tab._process_file()
+    tab.btn_process.click()
 
 
 def test_replaces_every_copy_of_the_vin(tab, choose_file, dump: Path, tmp_path: Path):
