@@ -51,8 +51,8 @@ exe_options = dict(
 )
 
 if MACOS:
-    # PyInstaller warns against packing an .app into one file. It starts slower, and an
-    # .app is a folder anyway. Finder shows one MSCoder.app either way.
+    # PyInstaller recommends a directory build on macOS because it starts faster.
+    # Finder shows it as one MSCoder.app.
     exe = EXE(pyz, a.scripts, [], exclude_binaries=True, **exe_options)
     coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="mscoder")
     init = Path("mscoder/__init__.py").read_text()
