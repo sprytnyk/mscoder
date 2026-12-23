@@ -1,6 +1,8 @@
 name: Build Distributions
 
 on:
+  push:
+    tags: ["v*.*.*"]
   workflow_dispatch:
 
 permissions:
@@ -70,6 +72,25 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Install dependencies
         run: uv sync --locked --python "${{ steps.python.outputs.python-path }}"
+      - name: Set the app version from the tag
+        if: github.event_name == 'push'
+        run: |
+          python - "$GITHUB_REF_NAME" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          tag = sys.argv[1]
+          if not re.fullmatch(r"v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}", tag):
+              raise SystemExit(f"Invalid version tag {tag!r}")
+          path = Path("mscoder/__init__.py")
+          source = path.read_text(encoding="utf-8")
+          placeholder = '__version__ = "0.0.0"'
+          if source.count(placeholder) != 1:
+              raise SystemExit("Expected one development version")
+          version = f'__version__ = "{tag[1:]}"'
+          path.write_text(source.replace(placeholder, version), encoding="utf-8")
+          PY
       - name: Build with PyInstaller
         env:
           MSCODER_TARGET_ARCH: ${{ matrix.mac_arch }}
