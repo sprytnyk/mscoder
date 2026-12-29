@@ -10,12 +10,14 @@
 
 <p align="center">
   <a href="https://github.com/sprytnyk/mscoder/releases/latest"><img src="https://img.shields.io/github/v/release/sprytnyk/mscoder?label=release&amp;color=007ec6" alt="Latest release"></a>
-  <a href="https://github.com/sprytnyk/mscoder/releases/latest"><img src="https://img.shields.io/badge/platforms-Linux_%7C_macOS_%7C_Windows-6a737d" alt="Platforms: Linux, macOS, Windows"></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/platforms-Linux_%7C_macOS_%7C_Windows-6a737d" alt="Platforms: Linux, macOS, Windows"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6a737d" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/AI-assisted-8250df" alt="AI-assisted">
   <img src="https://img.shields.io/badge/made_in-Ukraine-ffd700.svg?labelColor=0057b7" alt="Made in Ukraine">
   <br>
-  <a href="https://github.com/sprytnyk/mscoder/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sprytnyk/mscoder/build.yml?event=push&amp;label=release%20builds" alt="Release build status"></a>
+  <a href="https://github.com/sprytnyk/mscoder/actions/workflows/coverage.yml"><img src="https://img.shields.io/github/actions/workflow/status/sprytnyk/mscoder/coverage.yml?branch=main&amp;label=tests" alt="Test status"></a>
+  <a href="https://github.com/sprytnyk/mscoder/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sprytnyk/mscoder/build.yml?label=builds" alt="Build status"></a>
+  <a href="https://codecov.io/gh/sprytnyk/mscoder"><img src="https://codecov.io/gh/sprytnyk/mscoder/branch/main/graph/badge.svg" alt="Linux test coverage"></a>
 </p>
 
 <p align="center">
