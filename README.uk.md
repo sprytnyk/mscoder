@@ -1,6 +1,26 @@
-# MSCoder
+<p align="center">
+  <img src="assets/icon.svg" width="76" height="76" alt="">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.svg">
+    <img src="assets/wordmark.svg" height="76" alt="MSCoder">
+  </picture>
+</p>
 
-![Створено за допомогою ШІ](https://img.shields.io/badge/AI-assisted-orange)
+<h1 align="center">Редагуйте VIN і копіюйте ISN у файлах BMW DME</h1>
+
+<p align="center">
+  <a href="https://github.com/sprytnyk/mscoder/releases/latest"><img src="https://img.shields.io/github/v/release/sprytnyk/mscoder?label=release&amp;color=007ec6" alt="Останній випуск"></a>
+  <a href="https://github.com/sprytnyk/mscoder/releases/latest"><img src="https://img.shields.io/badge/platforms-Linux_%7C_macOS_%7C_Windows-6a737d" alt="Платформи: Linux, macOS, Windows"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6a737d" alt="Ліцензія MIT"></a>
+  <img src="https://img.shields.io/badge/AI-assisted-8250df" alt="Створено за допомогою ШІ">
+  <img src="https://img.shields.io/badge/made_in-Ukraine-ffd700.svg?labelColor=0057b7" alt="Створено в Україні">
+  <br>
+  <a href="https://github.com/sprytnyk/mscoder/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sprytnyk/mscoder/build.yml?event=push&amp;label=release%20builds" alt="Стан збірки випуску"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English version</a>
+</p>
 
 MSCoder редагує VIN у файлах прошивок BMW DME MS41, MS42 і MS43. Для MS42 і MS43
 можна також скопіювати ISN між файлами прошивок блоків одного типу. Програма
