@@ -34,3 +34,5 @@ Thumbs.db
 
 # Other
 work/
+/.coverage
+/coverage.lcov
