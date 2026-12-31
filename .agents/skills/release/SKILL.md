@@ -87,7 +87,8 @@ uv export --locked --no-emit-project --format requirements-txt -o SCRATCH/requir
 uvx pip-audit --strict --require-hashes --disable-pip -r SCRATCH/requirements.txt
 ```
 
-Check the README's Features, Compatibility and Installation sections.
+Check the Features, Installation, Compatibility and Flashing requirements
+sections in `README.md` and their Ukrainian equivalents in `README.uk.md`.
 Development and manual builds use `0.0.0`. On a tag push the workflow
 sets `__version__` in its checkout for the About tab and macOS bundle.
 
