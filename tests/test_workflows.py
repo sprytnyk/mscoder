@@ -1,3 +1,5 @@
+import sys
+
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QFileDialog
@@ -8,6 +10,22 @@ from mscoder.tabs.converter import VinConverterTab
 from mscoder.tabs.copier import IsnCopierTab
 from mscoder.translations import en, uk
 from tests.helpers import ISN, copy, firmware, pick, save, with_isn
+
+
+def test_quit_shortcut_works_while_editing_a_vin(make_widget, app):
+    modifiers = [Qt.KeyboardModifier.ControlModifier]
+    if sys.platform == "darwin":
+        modifiers.append(Qt.KeyboardModifier.MetaModifier)
+    for modifier in modifiers:
+        window = make_widget(MSCoder)
+        window.show()
+        window.activateWindow()
+        field = window.replacer_tab.replace_vin_input
+        field.setFocus()
+        app.processEvents()
+        assert field.hasFocus()
+        QTest.keyClick(field, Qt.Key.Key_Q, modifier)
+        assert not window.isVisible()
 
 
 def test_shortcuts_follow_tab_order_after_language_switch(make_widget, app):

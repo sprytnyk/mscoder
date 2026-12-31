@@ -41,6 +41,9 @@ class MSCoder(QMainWindow):
         if repository is None:
             repository = FileRepository()
         self.resize(850, 740)
+        QShortcut(QKeySequence("Ctrl+Q"), self).activated.connect(self.close)
+        if sys.platform == "darwin":
+            QShortcut(QKeySequence("Meta+Q"), self).activated.connect(self.close)
 
         central_widget = QWidget()
         central_widget.setObjectName("central")
