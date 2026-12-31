@@ -13,6 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit, QPushButton
 
 from mscoder import theme
@@ -57,11 +58,18 @@ def record(app: QApplication, directory: Path) -> list[tuple[Path, float]]:
     window = MSCoder()
     window.show()
     frames: list[tuple[Path, float]] = []
+    selected: dict[QLineEdit, Path] = {}
 
     def snap(seconds: float) -> None:
-        app.processEvents()
         path = directory / f"{len(frames):04d}.png"
-        window.grab().save(str(path))
+        for field, file in selected.items():
+            field.setText(f"{SHOWN_DIRECTORY}/{file.name}")
+        try:
+            app.processEvents()
+            window.grab().save(str(path))
+        finally:
+            for field, file in selected.items():
+                field.setText(str(file))
         frames.append((path, seconds))
 
     def press(button: QPushButton) -> None:
@@ -79,18 +87,11 @@ def record(app: QApplication, directory: Path) -> list[tuple[Path, float]]:
         press(button)
         QFileDialog.getOpenFileName = lambda *args, **kwargs: (str(path), "")
         button.click()
-        field.setText(f"{SHOWN_DIRECTORY}/{path.name}")
+        selected[field] = path
 
-    def run(
-        button: QPushButton, status: StatusLabel, shown: dict[QLineEdit, Path]
-    ) -> None:
-        """Run the action with the real file paths, then restore the displayed paths."""
+    def run(button: QPushButton, status: StatusLabel) -> None:
         press(button)
-        for field, path in shown.items():
-            field.setText(str(path))
         button.click()
-        for field, path in shown.items():
-            field.setText(f"{SHOWN_DIRECTORY}/{path.name}")
         if kind_of(status.text()) != "success":
             raise RuntimeError(f"{button.text()} didn't succeed: {status.text()}")
 
@@ -108,7 +109,7 @@ def record(app: QApplication, directory: Path) -> list[tuple[Path, float]]:
         window.setFocus()
         pick(tab.btn_select_file, tab.file_path_input, files["replacer"])
         snap(0.9)
-        run(tab.btn_process, tab.status, {tab.file_path_input: files["replacer"]})
+        run(tab.btn_process, tab.status)
         snap(2.4)
 
         # 2. VIN Converter
@@ -119,7 +120,7 @@ def record(app: QApplication, directory: Path) -> list[tuple[Path, float]]:
         type_into(tab.vin_input, NEW_VIN)
         snap(0.4)
         window.setFocus()
-        run(tab.btn_to_hex, tab.status, {})
+        run(tab.btn_to_hex, tab.status)
         snap(2.4)
 
         # 3. ISN Copier, with the immobiliser bypass
@@ -130,17 +131,12 @@ def record(app: QApplication, directory: Path) -> list[tuple[Path, float]]:
         pick(tab.btn_select_source, tab.source_file_input, files["source"])
         snap(1.1)
         pick(tab.btn_select_target, tab.target_file_input, files["target"])
+        if tab.isn_value_display.text() != ISN.hex().upper():
+            raise RuntimeError(f"ISN preview failed: {tab.status.text()}")
         snap(1.1)
         tab.immobiliser_bypass_checkbox.setChecked(True)
         snap(0.8)
-        run(
-            tab.btn_process,
-            tab.status,
-            {
-                tab.source_file_input: files["source"],
-                tab.target_file_input: files["target"],
-            },
-        )
+        run(tab.btn_process, tab.status)
         snap(2.4)
 
         # 4. Checksum Corrector
@@ -152,11 +148,13 @@ def record(app: QApplication, directory: Path) -> list[tuple[Path, float]]:
         if not tab.btn_process.isEnabled():
             raise RuntimeError(f"Checksum preview failed: {tab.status.text()}")
         snap(3.5)
-        run(tab.btn_process, tab.status, {})
+        run(tab.btn_process, tab.status)
         snap(3.0)
     finally:
         QFileDialog.getOpenFileName = real_dialog
         window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
     return frames
 
 
