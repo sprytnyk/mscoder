@@ -24,12 +24,6 @@
   <a href="README.uk.md">Українська версія</a>
 </p>
 
-Use MSCoder to change the VIN in a BMW MS41, MS42 or MS43 when fitting a used
-DME to your E36, E39 or E46. On MS42 and MS43, you can also copy the ISN
-between two DMEs of the same type.
-
-![MSCoder replacing a VIN, converting a VIN to hex, and copying an ISN with the IMMO bypass](assets/mscoder/tabs.gif)
-
 > [!IMPORTANT]
 > **Back up the original firmware before you edit it.** Flashing a damaged
 > file can leave your DME unusable.
@@ -47,6 +41,12 @@ between two DMEs of the same type.
 > this time only.
 >
 > Use MSCoder at your own risk. I take no responsibility for damage.
+
+Use MSCoder to change the VIN in a BMW MS41, MS42 or MS43 when fitting a used
+DME to your E36, E39 or E46. On MS42 and MS43, you can also copy the ISN
+between two DMEs of the same type.
+
+![MSCoder replacing a VIN, converting a VIN to hex, and copying an ISN with the IMMO bypass](assets/mscoder/tabs.gif)
 
 ## Features
 
