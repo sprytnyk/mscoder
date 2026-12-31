@@ -64,6 +64,8 @@ def vin_to_bytes(vin: str) -> bytes:
     Raises:
         ValueError: If VIN contains invalid characters
     """
+    if not vin.isascii():
+        raise ValueError("VIN must use letters A-Z and digits 0-9")
     data = bytes(CHAR_MAP.index(c) for c in vin.upper()).rjust(20, b"\x00")
     out = bytearray()
 

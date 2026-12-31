@@ -21,6 +21,8 @@ def test_decodes_13_bytes_to_a_vin():
         "WBAGN63452D123456",
         "WBAEV33452KR12345",
         "00000000000000000",
+        "F" * 17,
+        "IOQ" + "0" * 14,
         "ZZZZZZZZZZZZZZZZZ",
     ],
 )
@@ -35,7 +37,14 @@ def test_lowercase_vin_is_read_as_uppercase():
 
 
 @pytest.mark.parametrize(
-    "vin", ["WBADT43452G11223-", "WBADT43452G1122 3", "WBADT43452G11223Ä"]
+    "vin",
+    [
+        "WBADT43452G11223-",
+        "WBADT43452G1122 3",
+        "WBADT43452G11223Ä",
+        "WBADT43452G11223ß",
+        "ß" * 7 + "0" * 10,
+    ],
 )
 def test_characters_outside_digits_and_letters_are_refused(vin: str):
     with pytest.raises(ValueError):

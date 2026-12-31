@@ -15,6 +15,12 @@ class ChecksumError(ValueError):
     """Invalid checksum data or a mismatch after correction."""
 
 
+class ImageSizeError(ChecksumError):
+    def __init__(self, size: int):
+        self.size = size
+        super().__init__(f"the file has {size} bytes and must have {FLASH_SIZE}")
+
+
 def build_crc16_table() -> tuple[int, ...]:
     table = []
     for byte in range(256):
@@ -186,7 +192,7 @@ LAYOUTS = {
 
 def check_size(size: int) -> None:
     if size != FLASH_SIZE:
-        raise ChecksumError(f"the file has {size} bytes and must have {FLASH_SIZE}")
+        raise ImageSizeError(size)
 
 
 def find_version(data: Buffer) -> str | None:

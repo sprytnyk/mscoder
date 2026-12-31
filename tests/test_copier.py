@@ -1,4 +1,5 @@
 import pytest
+from PySide6.QtWidgets import QMessageBox
 
 from mscoder.tabs.copier import DME_CONFIGS, IsnCopierTab
 from mscoder.translations import en
@@ -184,6 +185,35 @@ def test_refuses_source_truncated_after_selection(tab, choose_file, tmp_path):
 
     assert copy(tab, tmp_path) == []
     assert tab.status.text() == T["error_image_size"].format(0x10000)
+    assert tab.isn_value_display.text() == ""
+
+
+@pytest.mark.parametrize("slot", ["source", "target"])
+def test_unknown_family_needs_confirmation_each_time(
+    tab, choose_file, tmp_path, monkeypatch, slot
+):
+    files = {
+        "source": save(tmp_path, "source.bin", firmware("MS43", isn=ISN)),
+        "target": save(tmp_path, "target.bin", firmware("MS43")),
+    }
+    pick(tab, choose_file, **files)
+    files[slot].write_bytes(firmware("MS43", version="999999", isn=ISN))
+    buttons = QMessageBox.StandardButton
+    replies = iter([buttons.No, buttons.Yes, buttons.No])
+    prompts = []
+
+    def answer(box):
+        prompts.append((box.text(), box.standardButton(box.defaultButton())))
+        return next(replies)
+
+    monkeypatch.setattr(QMessageBox, "exec", answer)
+    assert copy(tab, tmp_path) == []
+    assert tab.isn_value_display.text() == ""
+    [out] = copy(tab, tmp_path)
+    assert out.read_bytes() == with_isn("MS43", files["target"].read_bytes(), ISN)
+    assert tab.isn_value_display.text() == ISN.hex().upper()
+    assert copy(tab, tmp_path) == []
+    assert prompts == [(T[f"confirm_{slot}"].format("MS43"), buttons.No)] * 3
 
 
 # A typo here would write the wrong bytes into a DME, and the tests above build their
@@ -257,7 +287,7 @@ def test_a_hidden_bypass_box_is_not_applied(tab, choose_file, tmp_path, dme):
         target=save(tmp_path, "supported.bin", firmware(dme)),
     )
     tab.immobiliser_bypass_checkbox.setChecked(True)
-    other = firmware(dme, version="999999")
+    other = firmware(dme, version="0110C5" if dme == "MS42" else "430056")
     pick(tab, choose_file, target=save(tmp_path, "other.bin", other))
     assert not tab.immobiliser_bypass_checkbox.isVisibleTo(tab)
 
@@ -351,7 +381,8 @@ def test_bypass_is_checked_again_when_copying(tab, choose_file, tmp_path, dme, p
         target.write_bytes(firmware(dme, size=0x10000))
         error = T["error_image_size"].format(0x10000)
     else:
-        target.write_bytes(firmware(dme, version="999999"))
+        version = "0110C5" if dme == "MS42" else "430056"
+        target.write_bytes(firmware(dme, version=version))
         error = T["error_bypass_unsupported"]
 
     assert copy(tab, tmp_path) == []

@@ -2,11 +2,11 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QStyledItemDelegate
+from PySide6.QtWidgets import QMessageBox, QStyledItemDelegate
 
 from mscoder import theme
 from mscoder.__main__ import MSCoder
-from mscoder.widgets import StatusLabel
+from mscoder.widgets import StatusLabel, confirm
 
 
 @pytest.mark.parametrize(
@@ -42,6 +42,21 @@ def test_every_tab_uses_the_status_line(make_widget):
     window = make_widget(MSCoder)
     for tab in (window.replacer_tab, window.converter_tab, window.isn_copier_tab):
         assert isinstance(tab.status, StatusLabel)
+
+
+def test_confirmation_uses_text_buttons_and_defaults_to_no(make_widget, monkeypatch):
+    buttons = QMessageBox.StandardButton
+
+    def inspect(box):
+        assert box.testOption(QMessageBox.Option.DontUseNativeDialog)
+        assert box.icon() == QMessageBox.Icon.Warning
+        assert box.standardButtons() == buttons.Yes | buttons.No
+        assert all(button.icon().isNull() for button in box.buttons())
+        assert box.defaultButton() == box.escapeButton() == box.button(buttons.No)
+        return buttons.No
+
+    monkeypatch.setattr(QMessageBox, "exec", inspect)
+    assert not confirm(make_widget(MSCoder), "MSCoder", "Replace all matches?")
 
 
 @pytest.mark.parametrize(

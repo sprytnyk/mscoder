@@ -1,85 +1,52 @@
-"""VIN Converter tab - converts VIN strings to hex and vice versa."""
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget
 
-from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QPushButton,
-    QWidget,
-)
-
+from ..controllers import ConverterController
 from ..translations import get_translations
-from ..utils import vin_to_bytes, vin_to_str
 from ..widgets import StatusLabel, tab_layout
-
-VIN_LENGTH = 17
-HEX_LENGTH = 26  # 13 bytes * 2
 
 
 class VinConverterTab(QWidget):
-    """Tab for basic VIN ↔ HEX conversion."""
-
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.lang = "en"
-        self._init_ui()
-        self.update_language("en")
-
-    def _init_ui(self) -> None:
-        """Initialize UI components."""
-        # Input fields
-        self.vin_input = QLineEdit()
-        self.hex_input = QLineEdit()
-        self.status = StatusLabel()
-        self.vin_input.setObjectName("mono")
-        self.hex_input.setObjectName("mono")
-        self.vin_input.setPlaceholderText("WBADT43452G112233")
-        self.hex_input.setPlaceholderText("202CA35D1031050900410820C3")
-
-        # Buttons
-        self.btn_to_hex = QPushButton()
-        self.btn_to_str = QPushButton()
-        self.btn_to_hex.clicked.connect(self._to_hex)
-        self.btn_to_str.clicked.connect(self._to_str)
-        self.btn_to_hex.setObjectName("primary")
-        self.btn_to_str.setObjectName("primary")
-
-        # Labels
-        self.description = QLabel()
-        self.description.setObjectName("title")
-
-        self.info = QLabel()
-        self.info.setWordWrap(True)
-        self.info.setObjectName("info")
-
-        self.supported_label = QLabel()
-        self.supported_label.setObjectName("supported")
-
+        self.controller = ConverterController(self)
+        self.description = QLabel(objectName="title")
+        self.info = QLabel(objectName="info", wordWrap=True)
+        self.supported_label = QLabel(objectName="supported")
         self.vin_label = QLabel(objectName="fieldLabel")
+        self.vin_input = QLineEdit(
+            objectName="mono", placeholderText="WBADT43452G112233"
+        )
         self.hex_label = QLabel(objectName="fieldLabel")
+        self.hex_input = QLineEdit(
+            objectName="mono", placeholderText="202CA35D1031050900410820C3"
+        )
+        self.btn_to_hex = QPushButton(objectName="primary")
+        self.btn_to_str = QPushButton(objectName="primary")
+        self.status = StatusLabel()
 
-        # Layout
-        self.layout = tab_layout()
-        self.layout.addWidget(self.description)
-        self.layout.addWidget(self.info)
-        self.layout.addWidget(self.supported_label)
-        self.layout.addWidget(self.vin_label)
-        self.layout.addWidget(self.vin_input)
-        self.layout.addWidget(self.hex_label)
-        self.layout.addWidget(self.hex_input)
+        layout = tab_layout()
+        layout.addWidget(self.description)
+        layout.addWidget(self.info)
+        layout.addWidget(self.supported_label)
+        layout.addWidget(self.vin_label)
+        layout.addWidget(self.vin_input)
+        layout.addWidget(self.hex_label)
+        layout.addWidget(self.hex_input)
 
         buttons = QHBoxLayout()
         buttons.addWidget(self.btn_to_hex)
         buttons.addWidget(self.btn_to_str)
-        self.layout.addLayout(buttons)
-        self.layout.addWidget(self.status)
-        self.layout.addStretch()
+        layout.addLayout(buttons)
+        layout.addWidget(self.status)
+        layout.addStretch()
 
-        self.setLayout(self.layout)
+        self.setLayout(layout)
+        self.update_language("en")
+
+        self.btn_to_hex.clicked.connect(self.controller.to_hex)
+        self.btn_to_str.clicked.connect(self.controller.to_vin)
 
     def update_language(self, lang: str) -> None:
-        """Update UI text for the specified language."""
-        self.lang = lang
         self.t = get_translations(lang).CONVERTER
         self.description.setText(self.t["title"])
         self.info.setText(self.t["description"])
@@ -88,49 +55,3 @@ class VinConverterTab(QWidget):
         self.hex_label.setText(self.t["hex_bytes"])
         self.btn_to_hex.setText(self.t["btn_to_hex"])
         self.btn_to_str.setText(self.t["btn_to_str"])
-
-    def _to_hex(self) -> None:
-        """Convert VIN string to hex bytes."""
-        vin = self.vin_input.text().strip()
-        if len(vin) != VIN_LENGTH:
-            self.status.setText(self.t["error_vin_length"])
-            return
-        try:
-            data = vin_to_bytes(vin)
-        except ValueError as error:
-            self.status.setText(f"Error: {error}")
-            return
-        self.hex_input.setText(data.hex().upper())
-        self.status.setText(self.t["ok"])
-
-    def _to_str(self) -> None:
-        """Convert hex bytes to VIN string."""
-        hex_text = self.hex_input.text().strip().replace(" ", "")
-
-        if hex_text.lower().startswith("0x"):
-            hex_text = hex_text[2:]
-
-        if len(hex_text) != HEX_LENGTH:
-            self.status.setText(self.t["error_hex_length"])
-            return
-
-        try:
-            raw = bytes(
-                int(hex_text[i : i + 2], 16) for i in range(0, len(hex_text), 2)
-            )
-        except ValueError:
-            self.status.setText(self.t["error_hex_format"])
-            return
-
-        try:
-            vin = vin_to_str(raw)
-        except ValueError:
-            self.status.setText(self.t["error_hex_not_vin"])
-            return
-
-        if len(vin) != VIN_LENGTH:
-            self.status.setText(self.t["warning_decoded"].format(len(vin)))
-        else:
-            self.status.setText(self.t["ok"])
-
-        self.vin_input.setText(vin)

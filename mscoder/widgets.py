@@ -1,7 +1,17 @@
 """Widgets shared by the tabs."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QVBoxLayout
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 # how messages start in each language, so the status line can colour them
 _KINDS = {
@@ -43,3 +53,48 @@ def tab_layout() -> QVBoxLayout:
     layout.setContentsMargins(24, 22, 24, 22)
     layout.setSpacing(8)
     return layout
+
+
+def confirm(parent: QWidget, title: str, message: str) -> bool:
+    buttons = QMessageBox.StandardButton
+    box = QMessageBox(parent)
+    box.setOption(QMessageBox.Option.DontUseNativeDialog)
+    box.setWindowTitle(title)
+    box.setIcon(QMessageBox.Icon.Warning)
+    box.setTextFormat(Qt.TextFormat.PlainText)
+    box.setText(message)
+    box.setStandardButtons(buttons.Yes | buttons.No)
+    for button in box.buttons():
+        button.setIcon(QIcon())
+    box.setDefaultButton(buttons.No)
+    box.setEscapeButton(buttons.No)
+    answer = box.exec()
+    box.deleteLater()
+    return answer == buttons.Yes
+
+
+class FileButton(QPushButton):
+    selected = Signal(str)
+
+    def __init__(self):
+        super().__init__()
+        self.clicked.connect(self._choose)
+
+    def configure(self, label: str, title: str, file_filter: str) -> None:
+        self.setText(label)
+        self.title = title
+        self.file_filter = file_filter
+
+    def _choose(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self.parentWidget(), self.title, "", self.file_filter
+        )
+        if path:
+            self.selected.emit(path)
+
+
+def file_row(path: QLineEdit, button: FileButton) -> QHBoxLayout:
+    row = QHBoxLayout()
+    row.addWidget(path)
+    row.addWidget(button)
+    return row

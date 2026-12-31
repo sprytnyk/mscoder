@@ -102,6 +102,7 @@ def stylesheet(t: Theme) -> str:
     up = icon_file("caret_up", t.muted)
     check = icon_file("check", t.on_focus)
     mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
+    edge = QColor(t.border).lighter(135).name() if t.name == "dark" else t.border
     return f"""
     QMainWindow, QWidget#central {{ background: {t.window}; }}
     QLabel#languageLabel {{ color: {t.muted}; }}
@@ -164,6 +165,10 @@ def stylesheet(t: Theme) -> str:
     QPushButton#primary:hover {{ border-color: {t.text}; }}
     QPushButton#primary:disabled {{ background: {t.window}; border-color: {t.border};
         color: {t.muted}; }}
+
+    QMessageBox {{ background: {t.window}; }}
+    QMessageBox QPushButton {{ border-radius: 9px; min-width: 64px; }}
+    QMessageBox QPushButton:!hover:!focus {{ border-top-color: {edge}; }}
 
     QCheckBox {{ color: {t.text}; spacing: 8px; padding: 4px 0; }}
     QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid {t.muted};
