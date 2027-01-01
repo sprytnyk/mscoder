@@ -16,9 +16,10 @@ class ChecksumError(ValueError):
 
 
 class ImageSizeError(ChecksumError):
-    def __init__(self, size: int):
+    def __init__(self, size: int, allowed_sizes: tuple[int, ...]):
         self.size = size
-        super().__init__(f"the file has {size} bytes and must have {FLASH_SIZE}")
+        expected = " or ".join(map(str, allowed_sizes))
+        super().__init__(f"the file has {size} bytes and must have {expected}")
 
 
 def build_crc16_table() -> tuple[int, ...]:
@@ -190,9 +191,9 @@ LAYOUTS = {
 }
 
 
-def check_size(size: int) -> None:
-    if size != FLASH_SIZE:
-        raise ImageSizeError(size)
+def check_size(size: int, allowed_sizes: tuple[int, ...] = (FLASH_SIZE,)) -> None:
+    if size not in allowed_sizes:
+        raise ImageSizeError(size, allowed_sizes)
 
 
 def find_version(data: Buffer) -> str | None:

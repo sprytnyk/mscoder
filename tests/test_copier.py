@@ -22,8 +22,8 @@ T = en.ISN_COPIER
 
 
 @pytest.fixture
-def tab(make_widget) -> IsnCopierTab:
-    return make_widget(IsnCopierTab)
+def tab(window) -> IsnCopierTab:
+    return window.isn_copier_tab
 
 
 @pytest.mark.parametrize("dme", DMES)
@@ -154,6 +154,7 @@ def test_rejects_files_that_are_not_full_images(tab, choose_file, tmp_path, slot
     error = T["error_image_size"].format(size)
 
     assert tab.status.text() == error
+    assert tab.status.property("kind") == "error"
     if slot == "source":
         assert tab.isn_value_display.text() == ""
     assert copy(tab, tmp_path) == []
@@ -468,6 +469,7 @@ def test_offers_nothing_over_unexpected_bytes(
     assert not tab.immobiliser_revert_checkbox.isVisibleTo(tab)
     address = DME_CONFIGS[dme]["immobiliser_patches"][index]["address"]
     assert tab.status.text().startswith("Warning:")
+    assert tab.status.property("kind") == "warning"
     assert f"0x{address:05X}" in tab.status.text()
 
     # Copy the ISN and update the checksums for the bytes already in the file.

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit, QPushButton
 from mscoder import theme
 from mscoder.__main__ import MSCoder
 from mscoder.utils.vin_codec import vin_to_bytes
-from mscoder.widgets import StatusLabel, kind_of
+from mscoder.widgets import StatusLabel
 from tests.helpers import ISN, firmware
 
 GIF = Path(__file__).resolve().parent.parent / "assets" / "mscoder" / "tabs.gif"
@@ -92,7 +92,7 @@ def record(app: QApplication, directory: Path) -> list[tuple[Path, float]]:
     def run(button: QPushButton, status: StatusLabel) -> None:
         press(button)
         button.click()
-        if kind_of(status.text()) != "success":
+        if status.property("kind") != "success":
             raise RuntimeError(f"{button.text()} didn't succeed: {status.text()}")
 
     real_dialog = QFileDialog.getOpenFileName

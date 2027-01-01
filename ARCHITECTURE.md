@@ -2,8 +2,18 @@
 
 The [main window](mscoder/__main__.py) creates the five tabs and shares one
 [FileRepository](mscoder/repository.py) between the three services that read
-firmware files. The [controllers](mscoder/controllers.py) read the form fields,
-call the services and show the results. The services work without Qt.
+firmware files. It passes each service to its tab. The tab connects its buttons
+to a [controller](mscoder/controllers.py), which reads the form fields, calls
+the service and shows the results. The services work without Qt.
+
+Each service tells the repository which image sizes it accepts. The VIN
+replacer accepts 256 and 512 KiB. The copier and checksum corrector require
+512 KiB. The repository checks the open file's size before reading, reads at
+most one extra byte and rejects a different byte count.
+
+The tabs report read errors as soon as you select a file. Controllers pass
+the message and its kind to the status label so changing a translation
+doesn't change the colour.
 
 ## Where to make a change
 
@@ -38,7 +48,8 @@ copy beside the original. If that name already exists, MSCoder adds a number.
 
 ## Test a change
 
-Run `make test` from the project root. [MemoryRepository](tests/test_services.py)
+Run `make test` from the project root. Use the [window fixture](tests/conftest.py)
+for tests that need the tabs wired together. [MemoryRepository](tests/test_services.py)
 lets you supply input bytes and inspect saved copies without writing files.
 [helpers.py](tests/helpers.py) builds test images with checksum tables.
 

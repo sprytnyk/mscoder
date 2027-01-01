@@ -1,16 +1,11 @@
-import tracemalloc
-
 import pytest
 from PySide6.QtGui import QFont
 
 from mscoder import paths
-from mscoder.tabs.checksum import ChecksumTab
-from mscoder.tabs.copier import IsnCopierTab
-from mscoder.tabs.replacer import VinReplacerTab
 from mscoder.translations import en, uk
 from mscoder.utils.checksums import FLASH_SIZE, wrong_checksums
 from mscoder.utils.vin_codec import vin_to_bytes
-from tests.helpers import ISN, firmware, pick, with_isn
+from tests.helpers import ISN, assert_peak_below, firmware, pick, with_isn
 
 
 def select(tab, choose_file, path):
@@ -18,13 +13,13 @@ def select(tab, choose_file, path):
     tab.btn_select_file.click()
 
 
-def test_preview_and_save_corrections(make_widget, choose_file, tmp_path):
+def test_preview_and_save_corrections(window, choose_file, tmp_path):
     original = bytearray(firmware("MS43"))
     original[0x6FDAE] ^= 0xFF
     original[0x10000] ^= 0xFF
     path = tmp_path / "input.bin"
     path.write_bytes(original)
-    tab = make_widget(ChecksumTab)
+    tab = window.checksum_tab
     select(tab, choose_file, path)
 
     assert tab.btn_process.isEnabled()
@@ -46,8 +41,8 @@ def test_preview_and_save_corrections(make_widget, choose_file, tmp_path):
     assert not tab.btn_process.isEnabled()
 
 
-def test_valid_unsupported_and_bad_files(make_widget, choose_file, tmp_path):
-    tab = make_widget(ChecksumTab)
+def test_valid_unsupported_and_bad_files(window, choose_file, tmp_path):
+    tab = window.checksum_tab
     path = tmp_path / "input.bin"
     path.write_bytes(firmware("MS42"))
     select(tab, choose_file, path)
@@ -66,12 +61,12 @@ def test_valid_unsupported_and_bad_files(make_widget, choose_file, tmp_path):
     assert not tab.btn_process.isEnabled()
 
 
-def test_file_changed_after_preview_is_not_saved(make_widget, choose_file, tmp_path):
+def test_file_changed_after_preview_is_not_saved(window, choose_file, tmp_path):
     data = bytearray(firmware("MS43"))
     data[0x10000] ^= 0xFF
     path = tmp_path / "input.bin"
     path.write_bytes(data)
-    tab = make_widget(ChecksumTab)
+    tab = window.checksum_tab
     select(tab, choose_file, path)
     path.write_bytes(b"changed")
     tab.btn_process.click()
@@ -81,9 +76,9 @@ def test_file_changed_after_preview_is_not_saved(make_widget, choose_file, tmp_p
 
 @pytest.mark.parametrize("after_preview", [False, True], ids=["select", "save"])
 def test_oversized_input_does_not_get_loaded(
-    make_widget, choose_file, tmp_path, after_preview
+    window, choose_file, tmp_path, after_preview
 ):
-    tab = make_widget(ChecksumTab)
+    tab = window.checksum_tab
     path = tmp_path / "input.bin"
     if after_preview:
         data = bytearray(firmware("MS43"))
@@ -96,17 +91,12 @@ def test_oversized_input_does_not_get_loaded(
     with path.open("ab") as file:
         file.truncate(oversized)
 
-    tracemalloc.start()
-    try:
+    with assert_peak_below(2 * FLASH_SIZE):
         if after_preview:
             tab.btn_process.click()
         else:
             select(tab, choose_file, path)
-        _, peak = tracemalloc.get_traced_memory()
-    finally:
-        tracemalloc.stop()
 
-    assert peak < 2 * FLASH_SIZE
     assert not tab.btn_process.isEnabled()
     assert list(tmp_path.iterdir()) == [path]
     if after_preview:
@@ -116,7 +106,7 @@ def test_oversized_input_does_not_get_loaded(
 
 
 def test_same_second_saves_keep_every_tabs_output(
-    make_widget, choose_file, tmp_path, monkeypatch
+    window, choose_file, tmp_path, monkeypatch
 ):
     path = tmp_path / "input.bin"
     first = tmp_path / "input_20261201_120000.bin"
@@ -129,13 +119,13 @@ def test_same_second_saves_keep_every_tabs_output(
     data[0x3C24] ^= 0xFF
     path.write_bytes(data)
 
-    checksum = make_widget(ChecksumTab)
+    checksum = window.checksum_tab
     select(checksum, choose_file, path)
     checksum.btn_process.click()
     corrected = first.read_bytes()
     assert not wrong_checksums(corrected, "430069")
 
-    replacer = make_widget(VinReplacerTab)
+    replacer = window.replacer_tab
     select(replacer, choose_file, path)
     replacer.original_vin_input.setText(old_vin)
     replacer.replace_vin_input.setText(new_vin)
@@ -145,7 +135,7 @@ def test_same_second_saves_keep_every_tabs_output(
 
     source = tmp_path / "source.bin"
     source.write_bytes(firmware("MS43", isn=ISN))
-    copier = make_widget(IsnCopierTab)
+    copier = window.isn_copier_tab
     pick(copier, choose_file, source=source, target=path)
     copier.btn_process.click()
     assert first.with_stem(f"{first.stem}_2").read_bytes() == with_isn(
@@ -156,11 +146,12 @@ def test_same_second_saves_keep_every_tabs_output(
     assert path.read_bytes() == data
 
 
-def test_language_switch_updates_report_and_status(make_widget, choose_file, tmp_path):
+def test_language_switch_updates_report_and_status(window, choose_file, tmp_path):
     path = tmp_path / "input.bin"
     path.write_bytes(firmware("MS43"))
-    tab = make_widget(ChecksumTab)
+    tab = window.checksum_tab
     select(tab, choose_file, path)
     tab.update_language("uk")
     assert tab.status.text() == uk.CHECKSUM_TAB["valid"]
+    assert tab.status.property("kind") == "success"
     assert uk.CHECKSUM_TAB["program_low"] in tab.report.toPlainText()

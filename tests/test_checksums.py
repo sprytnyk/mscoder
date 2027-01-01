@@ -3,7 +3,6 @@ from pathlib import Path
 import pytest
 
 from mscoder.tabs.copier import DME_CONFIGS, IsnCopierTab
-from mscoder.tabs.replacer import VinReplacerTab
 from mscoder.translations import en
 from mscoder.utils.checksums import (
     ChecksumError,
@@ -185,8 +184,8 @@ def test_isn_and_vin_areas_are_outside_every_checksum(dme, area):
 
 
 @pytest.fixture
-def tab(make_widget) -> IsnCopierTab:
-    return make_widget(IsnCopierTab)
+def tab(window) -> IsnCopierTab:
+    return window.isn_copier_tab
 
 
 def run_copier(tab, choose_file, directory: Path, dme, source, target, box=None):
@@ -283,25 +282,25 @@ def run_replacer(tab, choose_file, directory: Path, data: bytes, at: int) -> lis
 
 @pytest.mark.parametrize("dme", ["MS42", "MS43"])
 def test_vin_change_saves_nothing_when_the_tables_make_no_sense(
-    make_widget, choose_file, tmp_path, dme
+    window, choose_file, tmp_path, dme
 ):
     data = firmware_with_bad_crc(dme, "outside the file")
     at = VIN_ADDRESSES[dme]
     data[at : at + VIN_LENGTH] = vin_to_bytes("WBADT43452G112233")
-    tab = make_widget(VinReplacerTab)
+    tab = window.replacer_tab
     assert run_replacer(tab, choose_file, tmp_path, bytes(data), at) == []
     assert tab.status.text().startswith("Error: MSCoder couldn't correct")
 
 
 @pytest.mark.parametrize("seed_address", [0x7FFFF, 0xFFFFF, 0xBFFF])
 def test_vin_change_saves_nothing_when_the_seed_crosses_a_boundary(
-    make_widget, choose_file, tmp_path, seed_address
+    window, choose_file, tmp_path, seed_address
 ):
     data = bytearray(firmware("MS43"))
     data[0x6ED42:0x6ED46] = u32(seed_address)
     at = VIN_ADDRESSES["MS43"]
     data[at : at + VIN_LENGTH] = vin_to_bytes("WBADT43452G112233")
-    tab = make_widget(VinReplacerTab)
+    tab = window.replacer_tab
 
     assert run_replacer(tab, choose_file, tmp_path, bytes(data), at) == []
     assert tab.status.text().startswith("Error: MSCoder couldn't correct")
@@ -317,7 +316,7 @@ def test_vin_change_saves_nothing_when_the_seed_crosses_a_boundary(
     ],
 )
 def test_vin_change_corrects_an_old_sum(
-    make_widget, choose_file, tmp_path, dme, version, region, message
+    window, choose_file, tmp_path, dme, version, region, message
 ):
     at = VIN_ADDRESSES[dme]
     expected = bytearray(firmware(dme, version=version))
@@ -327,7 +326,7 @@ def test_vin_change_corrects_an_old_sum(
     checksum_at = CRC_TABLES[dme][region].offset
     original[checksum_at] ^= 0xFF
 
-    tab = make_widget(VinReplacerTab)
+    tab = window.replacer_tab
     [out] = run_replacer(tab, choose_file, tmp_path, bytes(original), at)
     assert out.read_bytes() == bytes(expected)
     success = en.REPLACER["success"].format(1, out.name)

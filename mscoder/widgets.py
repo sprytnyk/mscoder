@@ -1,5 +1,7 @@
 """Widgets shared by the tabs."""
 
+from typing import Literal
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
@@ -13,19 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-# how messages start in each language, so the status line can colour them
-_KINDS = {
-    "error": ("Error", "Помилка"),
-    "warning": ("Warning", "Попередження"),
-    "success": ("Success", "Успішно", "OK"),
-}
-
-
-def kind_of(text: str) -> str:
-    for kind, starts in _KINDS.items():
-        if text.startswith(starts):
-            return kind
-    return "info"
+type StatusKind = Literal["info", "warning", "success", "error"]
 
 
 class StatusLabel(QLabel):
@@ -38,9 +28,9 @@ class StatusLabel(QLabel):
         self.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.hide()
 
-    def setText(self, text: str) -> None:
+    def setText(self, text: str, kind: StatusKind = "info") -> None:
         super().setText(text)
-        self.setProperty("kind", kind_of(text))
+        self.setProperty("kind", kind)
         self.setVisible(bool(text))
         # the stylesheet picks the colour by "kind", so it has to look again
         self.style().unpolish(self)

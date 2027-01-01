@@ -1,10 +1,10 @@
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from re import fullmatch
 from typing import Literal
 
-from ..repository import FileRepository, FirmwareRepository
+from ..repository import FirmwareRepository
 from ..utils import vin_to_bytes, vin_to_str
 from ..utils.checksums import FLASH_SIZE
 from . import SavedEdit, save_edit
@@ -21,12 +21,6 @@ class InvalidVinLength(ValueError):
     def __init__(self, field: str):
         self.field = field
         super().__init__(field)
-
-
-class InvalidVinImageSize(ValueError):
-    def __init__(self, size: int):
-        self.size = size
-        super().__init__(size)
 
 
 class BlankVin(ValueError):
@@ -96,7 +90,10 @@ class Replacement:
 
 @dataclass(frozen=True)
 class VinService:
-    files: FirmwareRepository = field(default_factory=FileRepository)
+    files: FirmwareRepository
+
+    def read_image(self, path: Path) -> bytes:
+        return self.files.read_image(path, allowed_sizes=(MS41_SIZE, FLASH_SIZE))
 
     def replace(
         self,
@@ -113,9 +110,7 @@ class VinService:
         if _BLANK_VIN in (old, new):
             raise BlankVin
 
-        original = self.files.read(path)
-        if len(original) not in (MS41_SIZE, FLASH_SIZE):
-            raise InvalidVinImageSize(len(original))
+        original = self.read_image(path)
         count = original.count(pattern)
         if not count:
             return None

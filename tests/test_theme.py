@@ -9,42 +9,30 @@ from mscoder.__main__ import MSCoder
 from mscoder.widgets import StatusLabel, confirm
 
 
-@pytest.mark.parametrize(
-    ("text", "kind"),
-    [
-        ("Error: VIN must be 17 characters", "error"),
-        ("Помилка: VIN повинен бути 17 символів", "error"),
-        ("Error reading file: denied", "error"),
-        ("Success: ISN value copied", "success"),
-        ("Успішно: значення ISN скопійовано", "success"),
-        ("OK", "success"),
-        ("Warning: Decoded VIN is 16 chars", "warning"),
-        ("Попередження: Декодований VIN", "warning"),
-        ("Target file selected", "info"),
-    ],
-)
-def test_the_status_line_is_coloured_by_what_it_says(make_widget, text, kind):
+@pytest.mark.parametrize("kind", ["info", "error", "warning", "success"])
+@pytest.mark.parametrize("text", ["OK", "Помилка", "Target file selected"])
+def test_status_colour_is_independent_of_the_text(make_widget, text, kind):
     label = make_widget(StatusLabel)
-    label.setText(text)
+    label.setText(text, kind)
     assert label.text() == text
     assert label.property("kind") == kind
 
 
 def test_an_empty_status_line_is_hidden(make_widget):
     label = make_widget(StatusLabel)
-    label.setText("OK")
+    label.setText("OK", "success")
     assert not label.isHidden()
     label.setText("")
     assert label.isHidden()
+    assert label.property("kind") == "info"
 
 
-def test_every_tab_uses_the_status_line(make_widget):
-    window = make_widget(MSCoder)
+def test_every_tab_uses_the_status_line(window):
     for tab in (window.replacer_tab, window.converter_tab, window.isn_copier_tab):
         assert isinstance(tab.status, StatusLabel)
 
 
-def test_confirmation_uses_text_buttons_and_defaults_to_no(make_widget, monkeypatch):
+def test_confirmation_uses_text_buttons_and_defaults_to_no(window, monkeypatch):
     buttons = QMessageBox.StandardButton
 
     def inspect(box):
@@ -56,7 +44,7 @@ def test_confirmation_uses_text_buttons_and_defaults_to_no(make_widget, monkeypa
         return buttons.No
 
     monkeypatch.setattr(QMessageBox, "exec", inspect)
-    assert not confirm(make_widget(MSCoder), "MSCoder", "Replace all matches?")
+    assert not confirm(window, "MSCoder", "Replace all matches?")
 
 
 @pytest.mark.parametrize(
@@ -78,7 +66,8 @@ def test_the_stylesheet_points_at_icons_that_exist(app, t):
     assert len(urls) == 3  # the dropdown's two carets and the check mark
     for url in urls:
         assert Path(url).is_file()
-        assert t.muted in Path(url).read_text() or t.on_focus in Path(url).read_text()
+        icon = Path(url).read_text()
+        assert t.muted in icon or t.on_focus in icon
 
 
 def test_dropdown_rows_get_padding_and_rounded_corners(app, make_widget):
@@ -93,8 +82,7 @@ def test_dropdown_rows_get_padding_and_rounded_corners(app, make_widget):
         assert "QComboBox QAbstractItemView::item {" in theme.stylesheet(t)
 
 
-def test_language_buttons_switch_the_application_language(make_widget):
-    window = make_widget(MSCoder)
+def test_language_buttons_switch_the_application_language(window):
     assert window.language_buttons["en"].isChecked()
     window.language_buttons["uk"].click()
     assert window.current_lang == "uk"

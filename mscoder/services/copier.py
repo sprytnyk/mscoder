@@ -1,9 +1,10 @@
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
 
-from ..repository import FileRepository, FirmwareRepository
+from ..repository import FirmwareRepository
+from ..utils.checksums import FLASH_SIZE
 from ..utils.dme import Dme, ImageRole, WrongDme, matching_families
 from . import SavedEdit, save_edit
 
@@ -33,7 +34,7 @@ class CopyResult:
 
 @dataclass(frozen=True)
 class CopierService:
-    files: FirmwareRepository = field(default_factory=FileRepository)
+    files: FirmwareRepository
 
     def _read(
         self,
@@ -43,7 +44,7 @@ class CopierService:
         confirm: ConfirmFamily | None = None,
     ) -> bytes:
         try:
-            data = self.files.read_image(path)
+            data = self.files.read_image(path, allowed_sizes=(FLASH_SIZE,))
         except OSError as error:
             if role == "target":
                 raise TargetReadError(path) from error

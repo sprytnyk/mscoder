@@ -15,9 +15,9 @@ from ..widgets import FileButton, StatusLabel, confirm, file_row, tab_layout
 
 
 class IsnCopierTab(QWidget):
-    def __init__(self, parent=None, *, service: CopierService | None = None):
+    def __init__(self, parent=None, *, service: CopierService):
         super().__init__(parent)
-        self.controller = CopierController(self, service or CopierService())
+        self.controller = CopierController(self, service)
         self._finishes_bypass = False
         self.description = QLabel(objectName="title")
         self.info = QLabel(objectName="info", wordWrap=True)
@@ -58,7 +58,7 @@ class IsnCopierTab(QWidget):
         self.setLayout(layout)
         self.update_language("en")
 
-        self.dme_selector.currentIndexChanged.connect(self.controller.change_dme)
+        self.dme_selector.currentIndexChanged.connect(self.controller.check_files)
         self.btn_select_source.selected.connect(self.controller.select_source)
         self.btn_select_target.selected.connect(self.controller.select_target)
         self.btn_process.clicked.connect(self.controller.copy)

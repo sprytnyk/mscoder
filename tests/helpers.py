@@ -1,3 +1,6 @@
+import tracemalloc
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
@@ -132,6 +135,17 @@ def with_isn(dme: str, data: bytes, isn: bytes) -> bytes:
     out = bytearray(data)
     out[start : start + size] = isn + b"\xff" * (size - len(isn))
     return bytes(out)
+
+
+@contextmanager
+def assert_peak_below(limit: int) -> Iterator[None]:
+    tracemalloc.start()
+    try:
+        yield
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < limit, f"Peak allocation was {peak} bytes, expected under {limit}"
 
 
 def changed_offsets(old: bytes, new: bytes) -> set[int]:

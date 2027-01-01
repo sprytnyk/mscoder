@@ -7,9 +7,9 @@ from ..widgets import FileButton, StatusLabel, confirm, file_row, tab_layout
 
 
 class VinReplacerTab(QWidget):
-    def __init__(self, parent=None, *, service: VinService | None = None):
+    def __init__(self, parent=None, *, service: VinService):
         super().__init__(parent)
-        self.controller = ReplacerController(self, service or VinService())
+        self.controller = ReplacerController(self, service)
         self.description = QLabel(objectName="title")
         self.info = QLabel(objectName="info", wordWrap=True)
         self.supported_label = QLabel(objectName="supported")
@@ -44,7 +44,7 @@ class VinReplacerTab(QWidget):
         self.setLayout(layout)
         self.update_language("en")
 
-        self.btn_select_file.selected.connect(self._select_file)
+        self.btn_select_file.selected.connect(self.controller.select)
         self.btn_process.clicked.connect(self.controller.replace)
 
     def update_language(self, lang: str) -> None:
@@ -65,7 +65,3 @@ class VinReplacerTab(QWidget):
     def confirm_vin(self, fields: VinFields, occurrences: int) -> bool:
         message = self.t[f"confirm_vin_{fields}"].format(occurrences)
         return confirm(self, self.t["title"], message)
-
-    def _select_file(self, path: str) -> None:
-        self.file_path_input.setText(path)
-        self.status.setText(self.t["file_selected"])

@@ -1,13 +1,12 @@
 import sys
 
+import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QFileDialog
 
 from mscoder.__main__ import MSCoder
-from mscoder.tabs.checksum import ChecksumTab
 from mscoder.tabs.converter import VinConverterTab
-from mscoder.tabs.copier import IsnCopierTab
 from mscoder.translations import en, uk
 from tests.helpers import ISN, copy, firmware, pick, save, with_isn
 
@@ -65,9 +64,9 @@ def test_bad_hex_keeps_the_previous_vin(make_widget):
 
 
 def test_cancel_keeps_preview_and_failed_selection_discards_it(
-    make_widget, tmp_path, choose_file, monkeypatch
+    window, tmp_path, choose_file, monkeypatch
 ):
-    tab = make_widget(ChecksumTab)
+    tab = window.checksum_tab
     data = bytearray(firmware("MS43"))
     data[0] ^= 1
     path = save(tmp_path, "preview.bin", data)
@@ -89,9 +88,9 @@ def test_cancel_keeps_preview_and_failed_selection_discards_it(
 
 
 def test_copy_uses_latest_source_even_when_size_is_unchanged(
-    make_widget, tmp_path, choose_file
+    window, tmp_path, choose_file
 ):
-    tab = make_widget(IsnCopierTab)
+    tab = window.isn_copier_tab
     source = save(tmp_path, "source.bin", firmware("MS43"))
     target = save(tmp_path, "target.bin", firmware("MS43"))
     pick(tab, choose_file, source=source, target=target)
@@ -104,13 +103,28 @@ def test_copy_uses_latest_source_even_when_size_is_unchanged(
     )
 
 
+@pytest.mark.parametrize("language", ["en", "uk"])
 def test_missing_target_reports_read_failure_without_writing(
-    make_widget, tmp_path, choose_file
+    window, tmp_path, choose_file, language
 ):
-    tab = make_widget(IsnCopierTab)
+    tab = window.isn_copier_tab
+    tab.update_language(language)
     source = save(tmp_path, "source.bin", firmware("MS43"))
     pick(tab, choose_file, source=source, target=tmp_path / "missing.bin")
-    assert tab.status.text() == en.ISN_COPIER["target_selected"]
+    assert tab.status.property("kind") == "error"
+    assert tab.status.text() == tab.t["error_read_target"]
     tab.btn_process.click()
-    assert tab.status.text() == "Error reading target file"
+    assert tab.status.text() == tab.t["error_read_target"]
     assert list(tmp_path.iterdir()) == [source]
+
+
+def test_target_disappears_after_selection(window, tmp_path, choose_file):
+    tab = window.isn_copier_tab
+    source = save(tmp_path, "source.bin", firmware("MS43"))
+    target = save(tmp_path, "target.bin", firmware("MS43"))
+    pick(tab, choose_file, source=source, target=target)
+    assert tab.status.text() == tab.t["target_selected"]
+    target.unlink()
+    assert copy(tab, tmp_path) == []
+    assert tab.status.text() == tab.t["error_read_target"]
+    assert tab.status.property("kind") == "error"

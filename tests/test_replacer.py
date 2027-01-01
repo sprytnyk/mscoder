@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QMessageBox
 from mscoder.tabs.replacer import VinReplacerTab
 from mscoder.translations import en
 from mscoder.utils import vin_to_bytes
-from tests.helpers import changed_offsets, firmware, new_files, save
+from tests.helpers import assert_peak_below, changed_offsets, firmware, new_files, save
 
 OLD_VIN = "WBADT43452G112233"
 NEW_VIN = "WBAGN63452D123456"
@@ -14,8 +14,8 @@ FIRST, SECOND = 0x1000, 0x3F000  # where the made-up file holds the VIN
 
 
 @pytest.fixture
-def tab(make_widget) -> VinReplacerTab:
-    return make_widget(VinReplacerTab)
+def tab(window) -> VinReplacerTab:
+    return window.replacer_tab
 
 
 @pytest.fixture
@@ -105,6 +105,25 @@ def test_no_vin_edit_on_partial_image(tab, choose_file, tmp_path, size):
     run(tab, choose_file, path, OLD_VIN, NEW_VIN)
     assert list(tmp_path.iterdir()) == [path]
     assert tab.status.text() == en.REPLACER["error_image_size"].format(size)
+
+
+def test_oversized_vin_file_is_rejected_without_loading_it(tab, choose_file, tmp_path):
+    path = tmp_path / "oversized.bin"
+    size = 8 * 1024 * 1024
+    with path.open("wb") as file:
+        file.truncate(size)
+    with assert_peak_below(1024 * 1024):
+        run(tab, choose_file, path, OLD_VIN, NEW_VIN)
+    assert tab.status.text() == en.REPLACER["error_image_size"].format(size)
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_unreadable_vin_file_is_reported_on_selection(tab, choose_file, tmp_path):
+    choose_file(tmp_path / "missing.bin")
+    tab.btn_select_file.click()
+    assert tab.status.property("kind") == "error"
+    assert "missing.bin" in tab.status.text()
+    assert not list(tmp_path.iterdir())
 
 
 @pytest.mark.parametrize("size", [256 * 1024, 512 * 1024])

@@ -8,9 +8,9 @@ from ..widgets import FileButton, StatusLabel, file_row, tab_layout
 
 
 class ChecksumTab(QWidget):
-    def __init__(self, parent=None, *, service: ChecksumService | None = None):
+    def __init__(self, parent=None, *, service: ChecksumService):
         super().__init__(parent)
-        self.controller = ChecksumController(self, service or ChecksumService())
+        self.controller = ChecksumController(self, service)
         self.title = QLabel(objectName="title")
         self.info = QLabel(objectName="info", wordWrap=True)
         self.file_label = QLabel(objectName="fieldLabel")

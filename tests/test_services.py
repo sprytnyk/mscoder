@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from mscoder import repository
 from mscoder.__main__ import MSCoder
 from mscoder.services.checksum import ChecksumService, SourceChanged
 from mscoder.services.copier import Change, CopierService
@@ -13,7 +14,12 @@ from mscoder.services.vin import (
 )
 from mscoder.translations import en
 from mscoder.utils import vin_to_bytes
-from mscoder.utils.checksums import ChecksumStatus, check_size
+from mscoder.utils.checksums import (
+    FLASH_SIZE,
+    ChecksumStatus,
+    ImageSizeError,
+    check_size,
+)
 from mscoder.utils.dme import Dme, WrongDme
 from tests.helpers import CRC_TABLES, ISN, firmware, pick, with_isn
 
@@ -27,12 +33,12 @@ class MemoryRepository:
         self.outputs: list[tuple[Path, bytes]] = []
         self.writable = True
 
-    def read(self, path: Path) -> bytes:
-        return self.inputs[path]
-
-    def read_image(self, path: Path) -> bytes:
-        data = self.read(path)
-        check_size(len(data))
+    def read_image(self, path: Path, *, allowed_sizes: tuple[int, ...]) -> bytes:
+        try:
+            data = self.inputs[path]
+        except KeyError as error:
+            raise FileNotFoundError(path) from error
+        check_size(len(data), allowed_sizes)
         return data
 
     def save_copy(self, path: Path, data: bytes | bytearray) -> Path:
@@ -40,6 +46,23 @@ class MemoryRepository:
             raise PermissionError("read only")
         self.outputs.append((path, bytes(data)))
         return path.with_stem(f"{path.stem}_copy")
+
+
+@pytest.mark.parametrize(
+    ("initial_size", "new_size"),
+    [(FLASH_SIZE // 2, FLASH_SIZE), (FLASH_SIZE, FLASH_SIZE // 2)],
+)
+def test_vin_read_rejects_resize_between_two_valid_sizes(
+    tmp_path, monkeypatch, initial_size, new_size
+):
+    path = tmp_path / "image.bin"
+    path.write_bytes(bytes(initial_size))
+    original_stat = path.stat()
+    path.write_bytes(bytes(new_size))
+    monkeypatch.setattr(repository, "fstat", lambda fd: original_stat)
+    service = VinService(repository.FileRepository())
+    with pytest.raises(ImageSizeError):
+        service.read_image(path)
 
 
 def test_vin_edits_are_non_overlapping_and_leave_the_input_alone():

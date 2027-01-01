@@ -5,6 +5,8 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 
+from mscoder.__main__ import MSCoder
+
 
 @pytest.fixture(scope="session")
 def app(tmp_path_factory: pytest.TempPathFactory) -> QApplication:
@@ -37,6 +39,11 @@ def make_widget(app):
         widget.deleteLater()
     # Deliver the deletion events because the tests don't run Qt's event loop.
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+@pytest.fixture
+def window(make_widget) -> MSCoder:
+    return make_widget(MSCoder)
 
 
 @pytest.fixture

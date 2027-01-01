@@ -1,8 +1,9 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
-from ..repository import FileRepository, FirmwareRepository
+from ..repository import FirmwareRepository
 from ..utils.checksums import (
+    FLASH_SIZE,
     LAYOUTS,
     ImageSizeError,
     correct_checksums,
@@ -59,10 +60,10 @@ class SourceChanged(Exception):
 
 @dataclass(frozen=True)
 class ChecksumService:
-    files: FirmwareRepository = field(default_factory=FileRepository)
+    files: FirmwareRepository
 
     def preview(self, path: Path) -> Preview | None:
-        original = self.files.read_image(path)
+        original = self.files.read_image(path, allowed_sizes=(FLASH_SIZE,))
         version = find_version(original)
         if version is None:
             return None
@@ -72,7 +73,7 @@ class ChecksumService:
 
     def save(self, preview: Preview) -> Path:
         try:
-            current = self.files.read_image(preview.path)
+            current = self.files.read_image(preview.path, allowed_sizes=(FLASH_SIZE,))
         except ImageSizeError as error:
             raise SourceChanged from error
         if current != preview.original:

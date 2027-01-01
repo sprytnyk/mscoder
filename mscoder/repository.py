@@ -3,24 +3,21 @@ from pathlib import Path
 from typing import Protocol
 
 from .paths import write_modified_file
-from .utils.checksums import FLASH_SIZE, check_size
+from .utils.checksums import check_size
 
 
 class FirmwareRepository(Protocol):
-    def read(self, path: Path) -> bytes: ...
-    def read_image(self, path: Path) -> bytes: ...
+    def read_image(self, path: Path, *, allowed_sizes: tuple[int, ...]) -> bytes: ...
     def save_copy(self, path: Path, data: bytes | bytearray) -> Path: ...
 
 
 class FileRepository:
-    def read(self, path: Path) -> bytes:
-        return path.read_bytes()
-
-    def read_image(self, path: Path) -> bytes:
+    def read_image(self, path: Path, *, allowed_sizes: tuple[int, ...]) -> bytes:
         with path.open("rb") as file:
-            check_size(fstat(file.fileno()).st_size)
-            data = file.read(FLASH_SIZE + 1)
-        check_size(len(data))
+            size = fstat(file.fileno()).st_size
+            check_size(size, allowed_sizes)
+            data = file.read(size + 1)
+        check_size(len(data), (size,))
         return data
 
     def save_copy(self, path: Path, data: bytes | bytearray) -> Path:
