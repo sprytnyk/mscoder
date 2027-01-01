@@ -100,7 +100,12 @@ class MSCoder(QMainWindow):
                 partial(self.tabs.setCurrentIndex, index)
             )
         main_layout.addWidget(self.tabs)
+        self.tabs.currentChanged.connect(self._tab_changed)
         self._change_language("en")
+
+    def _tab_changed(self, index: int) -> None:
+        if self.tabs.widget(index) is self.about_tab:
+            self.about_tab.check_for_updates()
 
     def _change_language(self, language: str) -> None:
         self.current_lang = language

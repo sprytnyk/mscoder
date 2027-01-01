@@ -27,8 +27,8 @@ def test_quit_shortcut_works_while_editing_a_vin(make_widget, app):
         assert not window.isVisible()
 
 
-def test_shortcuts_follow_tab_order_after_language_switch(make_widget, app):
-    window = make_widget(MSCoder)
+def test_shortcuts_follow_tab_order_after_language_switch(window, app, monkeypatch):
+    monkeypatch.setattr(window.about_tab, "check_for_updates", lambda: None)
     window.show()
     window.activateWindow()
     app.processEvents()

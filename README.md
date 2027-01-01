@@ -59,6 +59,9 @@ between two DMEs of the same type.
 - **Checksum Corrector** (<kbd>Alt</kbd>+<kbd>4</kbd>) checks and corrects
   checksums on supported MS42 and MS43 firmware.
 - **About** (<kbd>Alt</kbd>+<kbd>5</kbd>) shows the app version and credits.
+  Opening it checks GitHub for a newer release and links to it if available.
+  MSCoder remembers the result until you quit. If the check fails, reopen
+  **About** to try again.
 
 Choose **System**, **Light**, or **Dark** at the top right. MSCoder follows
 your system theme by default and remembers your choice between launches.

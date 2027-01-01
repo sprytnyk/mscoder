@@ -133,6 +133,10 @@ ABOUT = {
     "title": "MSCoder",
     "author": 'Автор: <a href="https://sprytnyk.dev">https://sprytnyk.dev</a><br>GitHub: <a href="https://github.com/sprytnyk/mscoder">https://github.com/sprytnyk/mscoder</a>',
     "version": "Версія: {version}",
+    "update_checking": "Перевіряю наявність оновлень…",
+    "update_none": "У вас остання версія MSCoder",
+    "update_newer": '<a href="{url}">На GitHub доступна версія MSCoder {version}</a>',
+    "update_failed": "Не вдалося перевірити оновлення",
     "guide": (
         '<a href="https://github.com/sprytnyk/mscoder/blob/main/README.uk.md">'
         "Докладніше в посібнику користувача</a>"

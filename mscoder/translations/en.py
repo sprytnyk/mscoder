@@ -133,6 +133,10 @@ ABOUT = {
     "title": "MSCoder",
     "author": 'Author: <a href="https://sprytnyk.dev">https://sprytnyk.dev</a><br>GitHub: <a href="https://github.com/sprytnyk/mscoder">https://github.com/sprytnyk/mscoder</a>',
     "version": "Version: {version}",
+    "update_checking": "Checking for updates…",
+    "update_none": "MSCoder is up to date",
+    "update_newer": '<a href="{url}">MSCoder {version} is available on GitHub</a>',
+    "update_failed": "Couldn't check for updates",
     "guide": (
         '<a href="https://github.com/sprytnyk/mscoder/blob/main/README.md">'
         "See the user guide for in-depth details</a>"
