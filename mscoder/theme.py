@@ -1,12 +1,12 @@
-"""Light and dark looks in Calculon's colours. The app follows the system setting."""
+"""Light and dark themes with an optional system preference."""
 
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPalette
-from PySide6.QtWidgets import QApplication, QStyleFactory
+from PySide6.QtWidgets import QApplication, QComboBox, QStyleFactory
 
 from .paths import ASSETS
 
@@ -78,6 +78,7 @@ LIGHT = Theme(
     info_bg="#f1f1ee",
 )
 
+_THEMES = {LIGHT.name: LIGHT, DARK.name: DARK}
 FONT_SCALE = 1.15  # a bit larger than the system default, as in Calculon
 _base_font: list[QFont] = []
 
@@ -210,13 +211,45 @@ def apply(app: QApplication, t: Theme) -> None:
 
 
 def install(app: QApplication) -> None:
-    """Use Calculon's look, and switch between light and dark when the system does."""
     app.setStyle(QStyleFactory.create("Fusion"))
     if not _base_font:
         _base_font.append(QFont(app.font()))
         font = QFont(_base_font[0])
         font.setPointSizeF(max(10.5, font.pointSizeF() * FONT_SCALE))
         app.setFont(font)
-    hints = QGuiApplication.styleHints()
-    apply(app, for_scheme(hints.colorScheme()))
-    hints.colorSchemeChanged.connect(lambda scheme: apply(app, for_scheme(scheme)))
+
+
+class ThemeSelector(QComboBox):
+    def __init__(self, settings: QSettings | None):
+        super().__init__()
+        self.settings = settings
+        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        for name in ("system", *_THEMES):
+            self.addItem("", name)
+        if settings is not None:
+            saved = settings.value("theme", "system")
+            self.setCurrentIndex(max(0, self.findData(saved)))
+        self.currentIndexChanged.connect(self._select)
+        hints = QGuiApplication.styleHints()
+        hints.colorSchemeChanged.connect(self._system_changed)
+        self._apply(hints.colorScheme())
+
+    def translate_items(self, common: dict[str, str]) -> None:
+        self.setAccessibleName(common["theme"])
+        self.setToolTip(common["theme"])
+        for index in range(self.count()):
+            self.setItemText(index, common[f"theme_{self.itemData(index)}"])
+
+    def _select(self) -> None:
+        if self.settings is not None:
+            self.settings.setValue("theme", self.currentData())
+            self.settings.sync()
+        self._apply(QGuiApplication.styleHints().colorScheme())
+
+    def _system_changed(self, scheme: Qt.ColorScheme) -> None:
+        if self.currentData() == "system":
+            self._apply(scheme)
+
+    def _apply(self, scheme: Qt.ColorScheme) -> None:
+        selected = _THEMES.get(self.currentData())
+        apply(QApplication.instance(), selected or for_scheme(scheme))

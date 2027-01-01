@@ -60,6 +60,9 @@ between two DMEs of the same type.
   checksums on supported MS42 and MS43 firmware.
 - **About** (<kbd>Alt</kbd>+<kbd>5</kbd>) shows the app version and credits.
 
+Choose **System**, **Light**, or **Dark** at the top right. MSCoder follows
+your system theme by default and remembers your choice between launches.
+
 Press <kbd>Ctrl</kbd>+<kbd>Q</kbd> to quit.
 On macOS, <kbd>Cmd</kbd>+<kbd>Q</kbd> also works.
 

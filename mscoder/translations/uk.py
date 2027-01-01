@@ -10,6 +10,10 @@ COMMON = {
     "tab_isn_copier": "Копіювання ISN",
     "tab_checksum": "Контрольні суми",
     "tab_about": "Про програму",
+    "theme": "Тема",
+    "theme_system": "Системна",
+    "theme_light": "Світла",
+    "theme_dark": "Темна",
 }
 
 # Converter tab

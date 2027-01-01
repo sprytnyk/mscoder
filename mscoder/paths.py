@@ -1,5 +1,6 @@
 """Where the app's files are, from source and in a PyInstaller build."""
 
+import os
 import sys
 from datetime import UTC, datetime
 from itertools import count
@@ -13,6 +14,19 @@ def _base() -> Path:
 
 
 ASSETS = _base() / "assets"
+ORGANIZATION = "sprytnyk.dev"
+APP_NAME = "MSCoder"
+
+
+def settings_path() -> Path:
+    if sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        xdg = Path(os.environ.get("XDG_CONFIG_HOME", ""))
+        base = xdg if xdg.is_absolute() else Path.home() / ".config"
+    return base / ORGANIZATION / APP_NAME / "settings.ini"
 
 
 def modified_path(original_path: str | Path) -> Path:

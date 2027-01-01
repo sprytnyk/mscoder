@@ -2,6 +2,7 @@ import sys
 from functools import partial
 from pathlib import Path
 
+from PySide6.QtCore import QSettings
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -18,7 +19,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from mscoder import theme
-from mscoder.paths import ASSETS
+from mscoder.paths import APP_NAME, ASSETS, ORGANIZATION, settings_path
 from mscoder.repository import FileRepository, FirmwareRepository
 from mscoder.services.checksum import ChecksumService
 from mscoder.services.copier import CopierService
@@ -36,7 +37,12 @@ APP_ICON = str(ASSETS / "icon.ico")
 
 
 class MSCoder(QMainWindow):
-    def __init__(self, *, repository: FirmwareRepository | None = None):
+    def __init__(
+        self,
+        *,
+        repository: FirmwareRepository | None = None,
+        settings: QSettings | None = None,
+    ):
         super().__init__()
         if repository is None:
             repository = FileRepository()
@@ -53,7 +59,7 @@ class MSCoder(QMainWindow):
         main_layout.setContentsMargins(14, 12, 14, 14)
         main_layout.setSpacing(10)
 
-        lang_layout = QHBoxLayout()
+        header = QHBoxLayout()
         self.language_buttons = {}
         for language, flag, name in (
             ("en", "🇬🇧", "English"),
@@ -68,10 +74,12 @@ class MSCoder(QMainWindow):
             )
             self.language_buttons[language] = button
             if language == "uk":
-                lang_layout.addWidget(QLabel("|", objectName="languageLabel"))
-            lang_layout.addWidget(button)
-        lang_layout.addStretch()
-        main_layout.addLayout(lang_layout)
+                header.addWidget(QLabel("|", objectName="languageLabel"))
+            header.addWidget(button)
+        header.addStretch()
+        self.theme_selector = theme.ThemeSelector(settings)
+        header.addWidget(self.theme_selector)
+        main_layout.addLayout(header)
 
         self.tabs = QTabWidget()
         self.replacer_tab = VinReplacerTab(self, service=VinService(repository))
@@ -97,6 +105,7 @@ class MSCoder(QMainWindow):
     def _change_language(self, language: str) -> None:
         self.current_lang = language
         common = get_translations(language).COMMON
+        self.theme_selector.translate_items(common)
         self.setWindowTitle(common["window_title"])
         for code, button in self.language_buttons.items():
             button.setChecked(code == language)
@@ -105,15 +114,22 @@ class MSCoder(QMainWindow):
             tab.update_language(language)
 
 
+def open_settings() -> QSettings:
+    return QSettings(str(settings_path()), QSettings.Format.IniFormat)
+
+
 def main() -> None:
     """Main entry point for the application."""
     app = QApplication(sys.argv)
-    app.setApplicationName("MSCoder")
+    app.setOrganizationName(ORGANIZATION)
+    app.setOrganizationDomain(ORGANIZATION)
+    app.setApplicationName(APP_NAME)
     theme.install(app)
     icon = QIcon(APP_ICON)
     app.setWindowIcon(icon)
 
-    window = MSCoder()
+    window = MSCoder(settings=open_settings())
+    app.aboutToQuit.connect(window.deleteLater)
     window.setWindowIcon(icon)
     window.show()
     window.replacer_tab.original_vin_input.setFocus()

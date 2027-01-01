@@ -1,11 +1,12 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox, QStyledItemDelegate
 
-from mscoder import theme
-from mscoder.__main__ import MSCoder
+from mscoder import paths, theme
+from mscoder.__main__ import MSCoder, open_settings
 from mscoder.widgets import StatusLabel, confirm
 
 
@@ -90,3 +91,78 @@ def test_language_buttons_switch_the_application_language(window):
     assert not window.language_buttons["en"].isChecked()
     window.language_buttons["en"].click()
     assert window.current_lang == "en"
+
+
+def test_theme_changes_preserve_input_and_follow_system_only_when_selected(window, app):
+    selector = window.theme_selector
+    hints = app.styleHints()
+    field = window.converter_tab.vin_input
+    window.tabs.setCurrentWidget(window.converter_tab)
+    field.setText("WBADT43452G112233")
+    assert selector.currentData() == "system"
+    hints.colorSchemeChanged.emit(Qt.ColorScheme.Dark)
+    assert app.styleSheet() == theme.stylesheet(theme.DARK)
+    selector.setCurrentText("Light")
+    hints.colorSchemeChanged.emit(Qt.ColorScheme.Dark)
+    assert app.styleSheet() == theme.stylesheet(theme.LIGHT)
+    selector.setCurrentText("Dark")
+    hints.colorSchemeChanged.emit(Qt.ColorScheme.Light)
+    assert app.palette().window().color().name() == theme.DARK.window
+    window.language_buttons["uk"].click()
+    assert selector.currentText() == "Темна"
+    assert selector.accessibleName() == "Тема"
+    assert window.tabs.currentWidget() is window.converter_tab
+    assert field.text() == "WBADT43452G112233"
+    selector.setCurrentText("Системна")
+    assert app.styleSheet() == theme.stylesheet(theme.for_scheme(hints.colorScheme()))
+    hints.colorSchemeChanged.emit(Qt.ColorScheme.Light)
+    assert app.styleSheet() == theme.stylesheet(theme.LIGHT)
+
+
+@pytest.mark.parametrize(
+    ("platform", "base"),
+    [
+        ("linux", ".config"),
+        ("darwin", "Library/Application Support"),
+        ("win32", "AppData/Roaming"),
+    ],
+)
+def test_settings_path_defaults(monkeypatch, tmp_path, platform, base):
+    monkeypatch.setattr(paths, "sys", SimpleNamespace(platform=platform))
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("APPDATA", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", "relative")
+    expected = tmp_path / base / "sprytnyk.dev/MSCoder/settings.ini"
+    assert paths.settings_path() == expected
+
+
+def test_windows_settings_follow_roaming_appdata(monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert paths.settings_path() == tmp_path / "sprytnyk.dev/MSCoder/settings.ini"
+
+
+def test_theme_persists_in_settings_ini(make_widget, tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    path = tmp_path / "sprytnyk.dev/MSCoder/settings.ini"
+    old = tmp_path / "sprytnyk/MSCoder.conf"
+    old.parent.mkdir()
+    old.write_text("[General]\ntheme=light\n")
+
+    def launch():
+        return MSCoder(settings=open_settings())
+
+    first = make_widget(launch)
+    assert first.theme_selector.currentText() == "System"
+    assert not path.exists()
+    first.language_buttons["uk"].click()
+    first.theme_selector.setCurrentText("Темна")
+    assert "theme=dark" in path.read_text().splitlines()
+    first.close()
+    second = make_widget(launch)
+    assert second.theme_selector.currentText() == "Dark"
+    second.theme_selector.setCurrentText("System")
+    assert make_widget(launch).theme_selector.currentText() == "System"
+    assert "theme=system" in path.read_text().splitlines()
+    assert old.read_text() == "[General]\ntheme=light\n"

@@ -56,6 +56,7 @@ def record(app: QApplication, directory: Path) -> list[tuple[Path, float]]:
     """Save each step as a PNG and return the paths and display times."""
     files = make_files(directory)
     window = MSCoder()
+    window.theme_selector.setCurrentIndex(window.theme_selector.findData("dark"))
     window.show()
     frames: list[tuple[Path, float]] = []
     selected: dict[QLineEdit, Path] = {}
@@ -182,7 +183,6 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("MSCoder")
     theme.install(app)
-    theme.apply(app, theme.DARK)
     with tempfile.TemporaryDirectory() as directory:
         output = Path(directory) / GIF.name
         write_gif(record(app, Path(directory)), output)

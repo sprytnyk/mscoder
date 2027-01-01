@@ -10,6 +10,10 @@ COMMON = {
     "tab_isn_copier": "ISN Copier",
     "tab_checksum": "Checksum Corrector",
     "tab_about": "About",
+    "theme": "Theme",
+    "theme_system": "System",
+    "theme_light": "Light",
+    "theme_dark": "Dark",
 }
 
 # Converter tab

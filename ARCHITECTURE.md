@@ -24,6 +24,7 @@ doesn't change the colour.
 | [ISN Copier](mscoder/tabs/copier.py) | [CopierService](mscoder/services/copier.py) checks the source and target. [dme.py](mscoder/utils/dme.py) defines the ISN addresses, firmware versions and immobiliser patches for each DME. |
 | [Checksum Corrector](mscoder/tabs/checksum.py) | [ChecksumService](mscoder/services/checksum.py) builds the preview and checks the file again before saving. [checksums.py](mscoder/utils/checksums.py) defines the layouts and calculates each sum. |
 | [About](mscoder/tabs/about.py) | The tab reads the [app version](mscoder/__init__.py) and the author and guide links from the [translations](mscoder/translations). |
+| Theme | [ThemeSelector](mscoder/theme.py) applies the palette and stylesheet. Only System follows OS theme changes. [settings_path](mscoder/paths.py) puts `sprytnyk.dev/MSCoder/settings.ini` under the user’s config directory on Linux, Application Support on macOS, or roaming AppData on Windows. |
 | Shared controls and messages | [widgets.py](mscoder/widgets.py) defines the file buttons, status line and confirmation dialog. [theme.py](mscoder/theme.py) sets their appearance. Keep the [English](mscoder/translations/en.py) and [Ukrainian](mscoder/translations/uk.py) messages in sync. |
 
 ## How MSCoder saves a copy
